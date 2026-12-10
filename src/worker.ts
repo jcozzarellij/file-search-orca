@@ -6,6 +6,7 @@ import { openHandler } from './open.ts'
 import { previewHandler } from './preview.ts'
 import { searchHandler } from './search.ts'
 import { resolveTargetHandler } from './targets.ts'
+import { themeColorsHandler } from './theme-colors.ts'
 import type { PingResult } from './shared/protocol.ts'
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -22,7 +23,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     // The Destinos of a path or symbol under Ctrl+click in the Vista previa.
     resolveTarget: resolveTargetHandler,
     // The workspace files counted by tipo de archivo (selector de tipos).
-    fileTypes: fileTypesHandler
+    fileTypes: fileTypesHandler,
+    // The syntax colours of Orca's theme for the Vista previa.
+    themeColors: themeColorsHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)
