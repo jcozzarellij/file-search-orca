@@ -9,9 +9,12 @@
 // full text, so `positionAt` maps a mouse event to (line, column) with the
 // column 1-based in UTF-16 units, as Match.column. Lines are only added at
 // either end, never rebuilt, so underlines drawn on them survive scrolling.
+// The coincidencia's hits are a CSS Custom Highlight over that same text node
+// (::highlight(preview-hit) in search.html), so the node stays single.
 // Built from DOM nodes, never innerHTML with file content.
 import type { Match, PreviewInput, PreviewResult } from '../src/shared/protocol.ts'
 import { splitPath } from '../src/shared/paths.ts'
+import { lineHitRanges } from '../src/shared/results.ts'
 import {
   edgeReached,
   initialRequest,
@@ -36,7 +39,13 @@ export type Preview = {
   element: HTMLElement
 }
 
+/** The CSS Custom Highlight of the coincidencia's hits in its line. */
+const HIT_HIGHLIGHT = 'preview-hit'
+
 export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void): Preview {
+  // CSS Custom Highlights (Chromium 105+); without them only the line is highlighted.
+  // HighlightRegistry is maplike, but TypeScript's DOM types leave out its Map methods.
+  const highlights = typeof Highlight === 'function' ? (CSS.highlights as unknown as Map<string, Highlight>) : undefined
   const title = document.createElement('div')
   title.className = 'pv-h'
   const openButton = document.createElement('button')
@@ -58,6 +67,8 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
   let path = ''
   let hitLine = 0
   let hitColumn = 1
+  /** The hits of the shown coincidencia in its full line. */
+  let hitRanges: [number, number][] = []
   let win: PreviewWindow | null = null
   let controller: AbortController | null = null
   let loading = false
@@ -78,6 +89,25 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     return row
   }
 
+  /** Highlights the hits on the coincidencia's line (when it is drawn). */
+  function paintHits(): void {
+    if (!highlights) return
+    const node = lines.querySelector('.pline.hit .ptext')?.firstChild
+    const length = node?.textContent?.length ?? 0
+    const ranges = node
+      ? hitRanges
+          .filter(([start, end]) => start < length && end > start)
+          .map(([start, end]) => {
+            const r = new Range()
+            r.setStart(node, start)
+            r.setEnd(node, Math.min(end, length))
+            return r
+          })
+      : []
+    if (ranges.length) highlights.set(HIT_HIGHLIGHT, new Highlight(...ranges))
+    else highlights.delete(HIT_HIGHLIGHT)
+  }
+
   function notice(text: string): void {
     const n = document.createElement('div')
     n.className = 'pv-notice'
@@ -92,6 +122,8 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     win = null
     path = ''
     hitLine = 0
+    hitRanges = []
+    paintHits()
     loading = false
     title.replaceChildren()
     lines.replaceChildren()
@@ -160,6 +192,8 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
       if (!match) return clear()
       if (match.path === path && match.line === hitLine) {
         hitColumn = match.column
+        hitRanges = lineHitRanges(match)
+        paintHits()
         return
       }
       clear()
@@ -167,6 +201,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
       path = match.path
       hitLine = match.line
       hitColumn = match.column
+      hitRanges = lineHitRanges(match)
       const where = splitPath(match.path)
       const name = document.createElement('span')
       name.className = 'pv-name'
@@ -187,6 +222,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
           if (!res.ok) return notice(res.error)
           lines.replaceChildren(...res.lines.map((t, i) => lineEl(res.first + i, t)))
           win = windowOf(res)
+          paintHits()
           lines.querySelector('.hit')?.scrollIntoView({ block: 'center' })
         },
         (err) => {

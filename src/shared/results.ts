@@ -36,3 +36,15 @@ export function rowSegments(match: Match): RowSegment[] {
   push(match.text.slice(at), false)
   return segments
 }
+
+/**
+ * The hits of a coincidencia as [start, end) in its full line (UTF-16 code
+ * units), for the Vista previa: `text` may be a trimmed piece of the line, and
+ * `column` places its first hit.
+ */
+export function lineHitRanges(match: Match): [number, number][] {
+  const first = match.ranges[0]
+  if (!first) return []
+  const shift = match.column - 1 - first[0]
+  return match.ranges.map(([start, end]) => [start + shift, end + shift])
+}
