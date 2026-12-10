@@ -10,7 +10,7 @@ import { createLiveSearch } from '../src/shared/live-search.ts'
 import { readSearchDocument } from '../src/shared/search-document.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
-import { queryField } from './header.ts'
+import { modesAndHistory, queryField } from './header.ts'
 import { paintStaticIcons } from './icons.ts'
 import { resultsList } from './results-list.ts'
 import './tooltip.ts'
@@ -40,6 +40,8 @@ const live = createLiveSearch({
   onState: (state) => list.show(state)
 })
 const field = queryField(queryInput, live)
+// Modes and history come from orca.storage (not from the search document).
+void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, live, orca.storage)
 
 paintStaticIcons()
 

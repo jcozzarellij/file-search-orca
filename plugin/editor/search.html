@@ -24,6 +24,12 @@ body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: f
 /* Header zone: #modes (Cc, W, .*) beside the field and #mask below it are filled by later tickets. */
 #modes, #mask { display: flex; align-items: center; gap: 2px; }
 #modes:empty, #mask:empty { display: none; }
+#modes { margin-left: 6px; gap: 2px; }
+.mode { min-width: 28px; padding: 4px 6px; color: var(--muted); background: transparent; border: 1px solid transparent;
+  border-radius: var(--orca-radius, 4px); cursor: pointer; font: 12px/1.2 var(--font); }
+.mode:hover { background: var(--orca-accent, rgba(127,127,127,.12)); color: var(--fg); }
+.mode[aria-pressed="true"] { color: var(--fg); border-color: var(--orca-ring, #007fd4); background: var(--orca-accent, rgba(127,127,127,.18)); }
+.mode:focus-visible { outline: 1px solid var(--orca-ring, #007fd4); }
 #mask { padding: 6px 14px 0; }
 /* List zone (editor/results-list.ts). */
 #status { padding: 8px 14px 4px; color: var(--muted); }

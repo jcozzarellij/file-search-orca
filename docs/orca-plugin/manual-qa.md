@@ -28,7 +28,10 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 
 ## Query and modes
 - [ ] ⏳ A search in progress is cancelled by further typing.
-- [ ] ⏳ Cc, W and .* behave as in PyCharm; an invalid regex shows a message; modes are remembered.
+- [ ] ⏳ Cc, W and .* buttons (pressed = active) behave as in PyCharm: `Profesor` vs `profesor`, `profesor` not finding `profesores`, `render\(.*listado`; without .* `a.b(` is literal.
+- [ ] ⏳ An invalid regex (`f(` with .*) shows "Expresión regular inválida «f(»: …" in red instead of an empty list.
+- [ ] ⏳ Modes survive closing and reopening the tab and restarting Orca.
+- [ ] ⏳ The field offers the history of consultas (arrow down / click): most recent first, no repeats; it survives a restart.
 
 ## File mask
 - [ ] ⏳ Checkbox, comma lists, `!` exclusions and the dropdown with frequent and recent masks.
