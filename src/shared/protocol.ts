@@ -110,6 +110,11 @@ export type PreviewResult = Result<{
   atStart: boolean
   /** The file ends with lines[last]. */
   atEnd: boolean
+  /**
+   * The colour state lines[0] starts in (highlightLines in shared/highlight.ts),
+   * from the file's start or, deep in a long file, from STATE_CONTEXT_LINES above.
+   */
+  state: string
 }>
 
 /**

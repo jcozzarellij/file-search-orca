@@ -1,6 +1,7 @@
 // The `preview` handler: the lines around a coincidencia, on real files.
 import { afterEach, assert, test } from 'orca/testing'
 import { cleanupTemps, makeFolder, mountOn } from './helpers.ts'
+import { highlightLines } from '../src/shared/highlight.ts'
 
 afterEach(cleanupTemps)
 
@@ -66,4 +67,16 @@ test('preview refuses a path outside the workspace, a missing file and a binary 
   }
   assert.equal((await preview(folder.dir, { path: 'nada.txt', line: 1, before: 1, after: 1 })).ok, false)
   assert.equal((await preview(folder.dir, { path: 'bin.dat', line: 1, before: 1, after: 1 })).ok, false)
+})
+
+test('preview gives the colour state its first line starts in (inside a docstring)', async () => {
+  const folder = makeFolder({ 'app/views.py': 'def f():\n    """Docstring\n    larga\n    """\n    return 1\n' })
+  const res = await preview(folder.dir, { path: 'app/views.py', line: 3, before: 0, after: 2 })
+  assert.equal(res.ok, true)
+  const { tokens } = highlightLines('python', res.lines, res.state)
+  assert.deepEqual(tokens[0].map((t) => t.scope), ['string.quoted.docstring'])
+  assert.deepEqual(tokens[1].map((t) => t.scope), ['string.quoted.docstring'])
+  assert.deepEqual(tokens[2].map((t) => t.scope), ['keyword.control', 'constant.numeric'])
+  const start: any = await preview(folder.dir, { path: 'app/views.py', line: 1, before: 0, after: 0 })
+  assert.equal(start.state, '')
 })

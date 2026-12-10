@@ -4,10 +4,17 @@ import { readFile, stat } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import type { HandlerContext } from './handlers.ts'
 import { insideRoot, realRoot } from './root-paths.ts'
+import { highlightLines, languageOf } from './shared/highlight.ts'
 import { PREVIEW_MAX_LINES, PREVIEW_MAX_LINE_LENGTH, type PreviewInput, type PreviewResult } from './shared/protocol.ts'
 
 /** Larger files are not previewed. */
 const MAX_FILE_BYTES = 20 * 1024 * 1024
+/**
+ * Lines tokenized above a window for the colour state it starts in. Past them a
+ * comment or string longer than this that crosses the window's top is missed
+ * (it colours as code until it closes): a cheap bound for a 100-line chunk.
+ */
+export const STATE_CONTEXT_LINES = 2000
 
 
 function whole(n: unknown, fallback: number): number {
@@ -45,5 +52,7 @@ export async function previewHandler(input: PreviewInput, ctx: HandlerContext): 
     last = Math.min(last, first + PREVIEW_MAX_LINES - 1)
   }
   const lines = all.slice(first - 1, last).map((l) => (l.length > PREVIEW_MAX_LINE_LENGTH ? l.slice(0, PREVIEW_MAX_LINE_LENGTH - 1) + '…' : l))
-  return { ok: true, first, lines, atStart: first === 1, atEnd: last >= all.length }
+  const from = Math.max(0, first - 1 - STATE_CONTEXT_LINES)
+  const { state } = highlightLines(languageOf(input.path), all.slice(from, first - 1))
+  return { ok: true, first, lines, atStart: first === 1, atEnd: last >= all.length, state }
 }
