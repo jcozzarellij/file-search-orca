@@ -37,3 +37,45 @@ export type SearchDocument = {
 
 /** closeSearch: the tab asks to be closed (Esc). */
 export type CloseSearchResult = Result<{}>
+
+/** search: the consulta with its modes and máscara de archivos. */
+export type SearchInput = {
+  /** Consulta; empty (or only spaces) answers with no coincidencias. */
+  query: string
+  /** Modes Cc, W and .* (literal when false). */
+  caseSensitive?: boolean
+  wholeWord?: boolean
+  regex?: boolean
+  /** Máscara de archivos as globs (`*.py`, `!*.min.js`); null or empty = every file. */
+  mask?: string[] | null
+  /** Most coincidencias returned (default SEARCH_LIMIT). */
+  limit?: number
+}
+
+/** Default most coincidencias of one search. */
+export const SEARCH_LIMIT = 1000
+
+/** One coincidencia: a line of a file where the consulta appears. */
+export type Match = {
+  /** Relative to the workspace root, separated with `/`. */
+  path: string
+  /** 1-based line number. */
+  line: number
+  /** 1-based column (UTF-16 code units) of the first hit in the full line. */
+  column: number
+  /** The line, without its line break, trimmed around the hit when long (`…` marks a cut). */
+  text: string
+  /** Highlighted [start, end) ranges in `text` (UTF-16 code units), in order. */
+  ranges: [number, number][]
+}
+
+export type SearchResult = Result<{
+  /** In file order, then line order. */
+  matches: Match[]
+  /** Files with at least one returned coincidencia. */
+  files: number
+  /** Coincidencias returned (= matches.length). */
+  total: number
+  /** More coincidencias exist beyond `limit`. */
+  truncated: boolean
+}>

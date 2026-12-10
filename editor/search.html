@@ -16,18 +16,41 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
   font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
-.note { padding: 14px; color: var(--muted); font-family: var(--font); font-size: var(--size); line-height: var(--lh); }
-.note.err { color: var(--orca-destructive, #f14c4c); }
 .bar { display: flex; padding: 10px 14px 0; }
 #query { flex: 1; min-width: 0; padding: 5px 8px; color: var(--fg); background: var(--orca-input, transparent);
   border: 1px solid var(--line); border-radius: var(--orca-radius, 4px); outline: none;
   font-family: var(--font); font-size: var(--size); }
 #query:focus { border-color: var(--orca-ring, #007fd4); }
+/* Header zone: #modes (Cc, W, .*) beside the field and #mask below it are filled by later tickets. */
+#modes, #mask { display: flex; align-items: center; gap: 2px; }
+#modes:empty, #mask:empty { display: none; }
+#mask { padding: 6px 14px 0; }
+/* List zone (editor/results-list.ts). */
+#status { padding: 8px 14px 4px; color: var(--muted); }
+#status:empty { display: none; }
+#status.err { color: var(--orca-destructive, #f14c4c); }
+#list { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); }
+.row { display: flex; align-items: baseline; gap: 12px; padding: 1px 14px; cursor: default; white-space: pre;
+  font-family: var(--font); font-size: var(--size); line-height: var(--lh); font-weight: var(--font-weight, normal);
+  font-variant-ligatures: var(--ligatures, normal); }
+.row:hover { background: var(--orca-accent, rgba(127,127,127,.12)); }
+.row .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row mark { color: inherit; background: var(--orca-find-match, rgba(234,179,8,.35)); border-radius: 2px; }
+.row .loc { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted);
+  font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+.row .folder { margin-right: 6px; }
+.row .folder:empty { display: none; }
+.row .name { color: var(--fg); }
+.row .line::before { content: ':'; }
 </style>
 </head>
 <body>
-<div class="bar"><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="Buscar en archivos" aria-label="Consulta" /></div>
-<div id="status" class="note">Buscar…</div>
+<header>
+<div class="bar"><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="Buscar en archivos" aria-label="Consulta" /><div id="modes"></div></div>
+<div id="mask"></div>
+</header>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="list" role="listbox" aria-label="Coincidencias"></div>
 <script type="module" src="./search.ts"></script>
 </body>
 </html>

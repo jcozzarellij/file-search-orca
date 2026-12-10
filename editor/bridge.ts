@@ -12,12 +12,17 @@ export type RequestInput = { [key: string]: JsonValue | undefined }
 
 export type TabBridge = {
   /** Typed plugin.request: the worker's handlers answer with the shapes in shared/protocol.ts. */
-  request: <T>(name: string, input?: RequestInput, options?: { timeoutMs?: number }) => Promise<T>
+  request: <T>(name: string, input?: RequestInput, options?: { timeoutMs?: number; signal?: AbortSignal }) => Promise<T>
   /** A toast; one with the `key` of a shown toast replaces it ("Buscando…" → its result). */
   toast: (text: string, kind?: ToastKind, action?: ToastAction, key?: string) => void
 }
 
-export async function request<T>(name: string, input: RequestInput = {}, options?: { timeoutMs?: number }): Promise<T> {
+/** `signal` cancels the request; the worker handler's own signal aborts too (ripgrep is killed). */
+export async function request<T>(
+  name: string,
+  input: RequestInput = {},
+  options?: { timeoutMs?: number; signal?: AbortSignal }
+): Promise<T> {
   // Orca refuses an undefined field (invalid_params: "Invalid input"), so drop them here, as JSON would.
   const fields = Object.entries(input).filter(([, v]) => v !== undefined)
   return (await orca.plugin.request(name, Object.fromEntries(fields) as JsonValue, options)) as T

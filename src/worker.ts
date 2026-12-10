@@ -1,6 +1,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { registerHandlers } from './handlers.ts'
 import { closeSearchHandler, registerOpenSearch } from './open-search.ts'
+import { searchHandler } from './search.ts'
 import type { PingResult } from './shared/protocol.ts'
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -8,7 +9,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   registerHandlers(orca, {
     // Smoke handler of the minimal plugin: resolves the focused workspace.
     ping: async (_input, ctx): Promise<PingResult> => ({ ok: true, workspace: await ctx.workspace() }),
-    closeSearch: closeSearchHandler
+    closeSearch: closeSearchHandler,
+    // The consulta -> coincidencias, with ripgrep.
+    search: searchHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)
