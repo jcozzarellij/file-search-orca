@@ -4,10 +4,10 @@
 // and the recents live in orca.storage, so they survive between sessions.
 // Each change calls `live.set({ mask })`. Built from DOM nodes only.
 import type { LiveSearch } from '../src/shared/live-search.ts'
-import { parseMask, rememberMask } from '../src/shared/masks.ts'
+import { rememberMask } from '../src/shared/masks.ts'
 
 // Left over until the selector de tipos replaces this zone (see type-filter.ts).
-const effectiveMask = (m: { enabled: boolean; text: string }) => (m.enabled ? parseMask(m.text) : null)
+const effectiveMask = (m: { enabled: boolean; text: string }) => ({ types: [] as string[], excludeMinified: false, custom: m.enabled ? m.text : '' })
 const dropdownMasks = (recents: readonly string[]) => [...recents]
 import { iconMarkup } from './icons.ts'
 
@@ -72,7 +72,7 @@ export function maskZone(host: HTMLElement, live: LiveSearch): MaskZone {
     checkbox.checked = enabled
     field.value = text
     field.disabled = !enabled
-    live.set({ mask: effectiveMask({ enabled, text }) })
+    live.set({ selection: effectiveMask({ enabled, text }) })
   }
 
   const closeMenu = () => {
@@ -111,7 +111,7 @@ export function maskZone(host: HTMLElement, live: LiveSearch): MaskZone {
   })
   field.addEventListener('input', () => {
     text = field.value
-    live.set({ mask: effectiveMask({ enabled, text }) })
+    live.set({ selection: effectiveMask({ enabled, text }) })
     save()
   })
   // The máscara joins the recents once the user is done typing it.
