@@ -4,6 +4,7 @@
 // `rg --files` (respecting .gitignore, without the search document's folder).
 import type { HandlerContext } from './handlers.ts'
 import { runRipgrep } from './ripgrep.ts'
+import { resolveSymbol } from './symbols.ts'
 import { GIT_DOCUMENT_FOLDER, HIDDEN_DOCUMENT_FOLDER } from './search-location.ts'
 import { TARGETS_LIMIT } from './shared/protocol.ts'
 import type { ResolveTargetInput, ResolveTargetResult, Target } from './shared/protocol.ts'
@@ -67,7 +68,8 @@ async function resolvePath(req: ResolveRequest): Promise<ResolveTargetResult> {
 }
 
 const RESOLVERS: Record<string, Resolver> = {
-  path: resolvePath
+  path: resolvePath,
+  symbol: resolveSymbol
 }
 
 export async function resolveTargetHandler(input: ResolveTargetInput, ctx: HandlerContext): Promise<ResolveTargetResult> {
