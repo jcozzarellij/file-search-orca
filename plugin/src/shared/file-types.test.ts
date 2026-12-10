@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { FILE_TYPE_GROUPS, fileLook, fileTypeById, fileTypeOf, typeGlobs } from './file-types.ts'
+import { globMatches } from './type-filter.ts'
 
 const idOf = (path: string) => fileTypeOf(path)?.id ?? null
 
@@ -33,6 +34,26 @@ test('.env files and .editorconfig are Texto y config; Dockerfile and Makefile a
   assert.equal(fileTypeOf('Dockerfile')?.name, 'Dockerfile')
   assert.equal(idOf('deploy/Dockerfile'), 'Dockerfile')
   assert.equal(idOf('Makefile'), 'Makefile')
+})
+
+test('special file names are typed whatever their case; Dockerfile.* is a Dockerfile', () => {
+  assert.equal(idOf('Config/.ENV'), 'text')
+  assert.equal(idOf('.Editorconfig'), 'text')
+  assert.equal(idOf('ops/dockerfile'), 'Dockerfile')
+  assert.equal(idOf('ops/Dockerfile.dev'), 'Dockerfile')
+  assert.equal(idOf('makefile'), 'Makefile')
+  assert.equal(idOf('GNUmakefile'), null)
+})
+
+test('the globs of a type match exactly the paths fileTypeOf gives that type', () => {
+  const paths = ['.env', '.ENV.local', 'a/.editorconfig', '.EditorConfig', 'Dockerfile', 'dockerfile', 'ops/Dockerfile.dev',
+    'DOCKERFILE.prod', 'Makefile', 'MAKEFILE', 'x.py', 'X.PY', 'notes.txt', 'LICENSE', 'Dockerfiles', 'my.Dockerfile']
+  for (const id of ['text', 'Dockerfile', 'Makefile', 'python']) {
+    for (const path of paths) {
+      const byGlob = typeGlobs([id]).some((g) => globMatches(g, path))
+      assert.equal(byGlob, idOf(path) === id, `${id} ${path}`)
+    }
+  }
 })
 
 test('other files without extension have no type', () => {
@@ -78,9 +99,6 @@ test('a type id reads back as its type, also for types not in the table', () => 
 
 test('types become ripgrep globs that match their files in any case', () => {
   assert.deepEqual(typeGlobs(['python']), ['*.[pP][yY]', '*.[pP][yY][iI]'])
-  assert.deepEqual(typeGlobs(['.vue', 'Dockerfile']), ['*.[vV][uU][eE]', 'Dockerfile'])
-  assert.ok(typeGlobs(['text']).includes('.env'))
-  assert.ok(typeGlobs(['text']).includes('.env.*'))
-  assert.ok(typeGlobs(['text']).includes('.editorconfig'))
+  assert.deepEqual(typeGlobs(['.vue']), ['*.[vV][uU][eE]'])
   assert.deepEqual(typeGlobs(['no-such-group']), [])
 })
