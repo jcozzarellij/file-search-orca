@@ -8,7 +8,8 @@
 // - preview.ts and targets.ts: the Vista previa and its Ctrl+click Destinos;
 // - src/shared/live-search.ts: search while typing, cancelling the previous one.
 // Built from DOM nodes, never innerHTML with file or search content.
-import type { FileTypesResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
+import { SEARCH_PARTIAL_EVENT } from '../src/shared/protocol.ts'
+import type { FileTypesResult, OpenResult, PingResult, SearchPartial, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch, type LiveInput, type LiveState } from '../src/shared/live-search.ts'
 import { createResultsTree, type Caret, type KeyOrigin } from '../src/shared/results-tree.ts'
 import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
@@ -62,29 +63,53 @@ const status = statusView(document.getElementById('status') as HTMLElement, { ex
 /** The tipos de archivo of this tab's workspace (fileTypes), null until they answer. */
 let workspaceTypes: WorkspaceTypes | null = null
 let lastState: { state: LiveState; input: LiveInput } | null = null
-/** The base search whose coincidencias the list shows. */
-let drawnBase: SearchResult | null = null
+/** The number of the search (LiveState.search) whose coincidencias the list shows; 0: none. */
+let drawnSearch = 0
 /** Set right after `live` (it needs it); the first states arrive before. */
 let picker: TypePicker | null = null
 
+// The first coincidencias of a running base search, posted by the worker
+// (SEARCH_PARTIAL_EVENT) to the request that named them.
+const partialListeners = new Map<string, (partial: SearchResult) => void>()
+let partialSeq = 0
+orca.plugin.on(SEARCH_PARTIAL_EVENT, (payload) => {
+  const p = payload as SearchPartial
+  partialListeners.get(p?.id)?.(p.result)
+})
+
 const live = createLiveSearch({
   delayMs: SEARCH_DELAY_MS,
-  run: (input, signal) =>
-    request<SearchResult>('search', input, { signal, timeoutMs: 60_000 }).catch((err) => {
-      throw new Error(failureText(err))
-    }),
+  run: (input, signal, onPartial) => {
+    const partialId = onPartial ? `s${++partialSeq}` : undefined
+    if (partialId && onPartial) partialListeners.set(partialId, onPartial)
+    return request<SearchResult>('search', { ...input, partialId }, { signal, timeoutMs: 60_000 })
+      .catch((err) => {
+        throw new Error(failureText(err))
+      })
+      .finally(() => {
+        if (partialId) partialListeners.delete(partialId)
+      })
+  },
   onState: (state, input) => {
     lastState = { state, input }
     status.show(statusLine(state, input, workspaceTypes, tree.rows().length > 0))
     // While a search runs the menu keeps the last counts.
     if (state.kind !== 'searching') picker?.setCounts(state.kind === 'done' ? menuCounts(state.base, state.exact, input.selection) : null)
-    // While the base search runs the old rows stay; new rows (or none) select the first coincidencia.
-    if (state.kind === 'searching') return
+    // The old rows stay until the first coincidencias of the new search arrive.
+    if (state.kind === 'searching') {
+      const first = state.partial ? shownResult(state.partial, null, input.selection) : null
+      if (!first?.ok || first.total === 0) return
+      if (drawnSearch !== state.search) view?.fresh()
+      tree.setMatches(first.matches, { keep: drawnSearch === state.search })
+      drawnSearch = state.search
+      return
+    }
     const shown = state.kind === 'done' ? shownResult(state.base, state.exact, input.selection) : null
-    // The same base again (a type checked, the exact search answering): a refilter keeps collapsed files and the selection.
-    const base = state.kind === 'done' ? state.base : null
-    const refilter = base !== null && base === drawnBase
-    drawnBase = base
+    // The same search again (a type checked, the other search answering, the
+    // answer after its first coincidencias): keep collapsed files and the selection.
+    const search = state.kind === 'done' ? state.search : 0
+    const refilter = search !== 0 && search === drawnSearch
+    drawnSearch = search
     if (!refilter) view?.fresh()
     tree.setMatches(shown?.ok ? shown.matches : [], { keep: refilter })
     const notice = filteredOutNotice(state, input)

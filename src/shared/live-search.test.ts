@@ -11,12 +11,12 @@ const done = (states: LiveState[]) => states.filter((s): s is Extract<LiveState,
 
 /** A live search whose runs are recorded and answered by `answer`. */
 function harness(answer: (input: SearchInput, signal: AbortSignal) => Promise<SearchResult> = async () => found(1)) {
-  const runs: { input: SearchInput; signal: AbortSignal }[] = []
+  const runs: { input: SearchInput; signal: AbortSignal; partial?: (p: SearchResult) => void }[] = []
   const states: LiveState[] = []
   const live = createLiveSearch({
     delayMs: 10,
-    run: (input, signal) => {
-      runs.push({ input, signal })
+    run: (input, signal, partial) => {
+      runs.push({ input, signal, partial })
       return answer(input, signal)
     },
     onState: (s) => states.push(s)
@@ -48,10 +48,46 @@ test('typing searches once, after a short wait, with the last consulta', async (
 
 test('the base search carries the modes and only the negative globs of the selection', async () => {
   const { live, runs } = harness()
-  live.set({ caseSensitive: true, selection: sel({ types: ['python'], custom: '*.vue, !tests/*' }) })
+  live.set({ caseSensitive: true, selection: sel({ custom: '!tests/*' }) })
   live.set({ query: 'Profesor' })
   await wait(40)
   assert.deepEqual(runs[0].input, { query: 'Profesor', caseSensitive: true, wholeWord: false, regex: false, mask: ['!*.min.*', '!tests/*'] })
+})
+
+test('with a type checked the exact search runs first and is the list; then the base, stopping at 200, counts the menu', async () => {
+  const c = controlled()
+  const { live, runs, states } = harness(c.answer)
+  live.set({ query: 'aguja', selection: sel({ types: ['python'], custom: '!tests/*' }) })
+  await wait(40)
+  assert.equal(runs.length, 1)
+  assert.deepEqual(runs[0].input, { query: 'aguja', caseSensitive: false, wholeWord: false, regex: false, mask: ['*.[pP][yY]', '*.[pP][yY][iI]', '!*.min.*', '!tests/*'] })
+  assert.equal(typeof runs[0].partial, 'function')
+  c.release(true, found(30))
+  await wait(5)
+  assert.deepEqual(states.at(-1), { kind: 'done', search: 1, base: null, exact: found(30), exactPending: false, basePending: true })
+  assert.equal(runs.length, 2)
+  assert.deepEqual(runs[1].input.mask, ['!*.min.*', '!tests/*'])
+  assert.equal(runs[1].input.limit, 200)
+  assert.equal(runs[1].partial, undefined)
+  c.release(false, found(200, true))
+  await wait(5)
+  assert.deepEqual(states.at(-1), { kind: 'done', search: 1, base: found(200, true), exact: found(30), exactPending: false, basePending: false })
+})
+
+test('the first coincidencias of the list arrive as a partial while it runs; a late one is ignored', async () => {
+  const c = controlled()
+  const { live, runs, states } = harness(c.answer)
+  live.set({ query: 'aguja' })
+  await wait(40)
+  runs[0].partial!(found(50, true))
+  assert.deepEqual(states.at(-1), { kind: 'searching', search: 1, partial: found(50, true) })
+  c.release(false, found(80))
+  await wait(5)
+  runs[0].partial!(found(60, true))
+  assert.equal(states.at(-1)!.kind, 'done')
+  live.set({ query: 'agujas' })
+  runs[0].partial!(found(70, true))
+  assert.equal(states.some((s) => s.kind === 'searching' && s.partial?.ok && s.partial.total === 70), false)
 })
 
 test('a new consulta cancels the search in progress and its late answer is ignored', async () => {
@@ -68,7 +104,8 @@ test('a new consulta cancels the search in progress and its late answer is ignor
   await wait(5)
   const finished = done(states)
   assert.equal(finished.length, 1)
-  assert.equal(finished[0].base.ok && finished[0].base.total, 2)
+  assert.equal(finished[0].base?.ok && finished[0].base.total, 2)
+  assert.equal(finished[0].search, 2)
 })
 
 test('an empty consulta leaves the list empty without searching', async () => {
@@ -87,7 +124,14 @@ test('a request that fails shows its message instead of a list', async () => {
   })
   live.set({ query: 'aguja' })
   await wait(40)
-  assert.deepEqual(states[states.length - 1], { kind: 'done', base: { ok: false, error: 'El worker no respondió' }, exact: null, exactPending: false })
+  assert.deepEqual(states[states.length - 1], {
+    kind: 'done',
+    search: 1,
+    base: { ok: false, error: 'El worker no respondió' },
+    exact: null,
+    exactPending: false,
+    basePending: false
+  })
 })
 
 test('checking a type refilters the answered base at once, without searching again', async () => {
@@ -98,6 +142,7 @@ test('checking a type refilters the answered base at once, without searching aga
   assert.equal(runs.length, 1)
   const last = states.at(-1)!
   assert.equal(last.kind, 'done')
+  assert.equal(last.kind === 'done' && last.search, 1)
   assert.equal(last.kind === 'done' && last.exact, null)
   assert.equal(last.kind === 'done' && last.exactPending, false)
 })
@@ -113,18 +158,19 @@ test('changing excluir minificados or a ! of Personalizada searches again', asyn
   assert.deepEqual(runs.map((r) => r.input.mask), [['!*.min.*'], null, ['!tests/*']])
 })
 
-test('a truncated base with a type checked runs the exact search and shows it when it answers', async () => {
+test('checking a type over a truncated base runs the exact search, showing the filtered base meanwhile', async () => {
   const c = controlled()
   const { live, runs, states } = harness(c.answer)
-  live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
+  live.set({ query: 'aguja' })
   await wait(40)
   c.release(false, found(1000, true))
   await wait(5)
+  live.set({ selection: sel({ types: ['python'] }) })
   assert.equal(runs.length, 2)
   assert.deepEqual(runs[1].input.mask, ['*.[pP][yY]', '*.[pP][yY][iI]', '!*.min.*'])
-  assert.equal(runs[1].input.query, 'aguja')
+  assert.equal(runs[1].partial, undefined)
   const waiting = states.at(-1)!
-  assert.equal(waiting.kind === 'done' && waiting.exactPending, true)
+  assert.deepEqual(waiting.kind === 'done' && [waiting.search, waiting.exactPending], [1, true])
   c.release(true, found(30))
   await wait(5)
   const last = states.at(-1)!
@@ -132,11 +178,18 @@ test('a truncated base with a type checked runs the exact search and shows it wh
   assert.equal(last.kind === 'done' && last.exact?.ok && last.exact.total, 30)
 })
 
-test('a complete base never runs the exact search', async () => {
-  const { live, runs } = harness(async () => found(5))
-  live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
+test('a complete base answering while the exact search runs drops it: the list is the base filtered', async () => {
+  const c = controlled()
+  const { live, runs, states } = harness(c.answer)
+  live.set({ query: 'aguja' })
   await wait(40)
-  assert.equal(runs.length, 1)
+  live.set({ selection: sel({ types: ['python'] }) }) // the base runs: the exact search starts too
+  assert.equal(runs.length, 2)
+  c.release(false, found(5))
+  await wait(5)
+  assert.equal(runs[1].signal.aborted, true)
+  const last = states.at(-1)!
+  assert.deepEqual(last.kind === 'done' && [last.exact, last.exactPending], [null, false])
 })
 
 test('a new key cancels both searches, and neither late answer is shown', async () => {
@@ -144,16 +197,16 @@ test('a new key cancels both searches, and neither late answer is shown', async 
   const { live, runs, states } = harness(c.answer)
   live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
   await wait(40)
-  c.release(false, found(1000, true))
+  c.release(true, found(7))
   await wait(5)
   assert.equal(runs.length, 2)
   live.set({ query: 'agujas' })
   assert.equal(runs[1].signal.aborted, true)
-  c.release(true, found(7))
+  c.release(false, found(200, true))
   await wait(5)
+  assert.equal(done(states).some((s) => s.base !== null), false)
   await wait(40)
   assert.equal(runs.at(-1)!.input.query, 'agujas')
-  assert.equal(done(states).some((s) => s.exact?.ok && s.exact.total === 7), false)
 })
 
 test('checking another type while the exact search runs replaces it with a new one', async () => {
@@ -161,12 +214,10 @@ test('checking another type while the exact search runs replaces it with a new o
   const { live, runs, states } = harness(c.answer)
   live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
   await wait(40)
-  c.release(false, found(1000, true))
-  await wait(5)
   live.set({ selection: sel({ types: ['python', 'html'] }) })
-  assert.equal(runs[1].signal.aborted, true)
-  assert.equal(runs.length, 3)
-  assert.equal(runs[2].input.mask?.includes('*.[hH][tT][mM][lL]'), true)
+  assert.equal(runs[0].signal.aborted, true)
+  assert.equal(runs.length, 2)
+  assert.equal(runs[1].input.mask?.includes('*.[hH][tT][mM][lL]'), true)
   c.release(true, found(1)) // the cancelled one, late
   await wait(5)
   assert.equal(done(states).some((s) => s.exact?.ok && s.exact.total === 1), false)
@@ -176,18 +227,34 @@ test('checking another type while the exact search runs replaces it with a new o
   assert.equal(last.kind === 'done' && last.exact?.ok && last.exact.total, 2)
 })
 
-test('unchecking every type drops the exact search and shows the base', async () => {
+test('unchecking every type after a complete base shows it at once, without searching', async () => {
   const c = controlled()
   const { live, runs, states } = harness(c.answer)
   live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
   await wait(40)
-  c.release(false, found(1000, true))
+  c.release(true, found(3))
+  await wait(5)
+  c.release(false, found(12))
   await wait(5)
   live.set({ selection: sel() })
-  assert.equal(runs[1].signal.aborted, true)
   const last = states.at(-1)!
-  assert.deepEqual(last.kind === 'done' && [last.exact, last.exactPending], [null, false])
+  assert.deepEqual(last.kind === 'done' && [last.search, last.base?.ok && last.base.total], [1, 12])
   assert.equal(runs.length, 2)
+})
+
+test('unchecking every type after a base cut at 200 starts a new list: the base without the limit, at once', async () => {
+  const c = controlled()
+  const { live, runs, states } = harness(c.answer)
+  live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
+  await wait(40)
+  c.release(true, found(30))
+  await wait(5)
+  c.release(false, found(200, true))
+  await wait(5)
+  live.set({ selection: sel() })
+  assert.equal(runs.length, 3)
+  assert.deepEqual(runs[2].input, { query: 'aguja', caseSensitive: false, wholeWord: false, regex: false, mask: ['!*.min.*'] })
+  assert.deepEqual(states.at(-1), { kind: 'searching', search: 2 })
 })
 
 test('dispose cancels both searches', async () => {
@@ -195,7 +262,7 @@ test('dispose cancels both searches', async () => {
   const { live, runs } = harness(c.answer)
   live.set({ query: 'aguja', selection: sel({ types: ['python'] }) })
   await wait(40)
-  c.release(false, found(1000, true))
+  c.release(true, found(30))
   await wait(5)
   live.dispose()
   assert.equal(runs[1].signal.aborted, true)

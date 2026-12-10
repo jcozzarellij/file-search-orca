@@ -1,6 +1,8 @@
 import { assert, test } from 'orca/testing'
 import type { FileTypeCount, Match, SearchResult } from './protocol.ts'
 import {
+  FILTERED_BASE_LIMIT,
+  baseLimit,
   baseMask,
   countByType,
   exactMask,
@@ -35,6 +37,26 @@ test('the base search gets only the negative globs: excluir minificados and the 
   assert.deepEqual(baseMask(sel()), ['!*.min.*'])
   assert.deepEqual(baseMask(sel({ excludeMinified: false })), null)
   assert.deepEqual(baseMask(sel({ types: ['python'], custom: '*.vue, !tests/*' })), ['!*.min.*', '!tests/*'])
+})
+
+test('with a positive filter the base only counts the menu: it stops at FILTERED_BASE_LIMIT, the exact search shows the list', () => {
+  assert.equal(FILTERED_BASE_LIMIT, 200)
+  assert.equal(baseLimit(sel()), null)
+  assert.equal(baseLimit(sel({ custom: '!tests/*' })), null)
+  assert.equal(baseLimit(sel({ types: ['python'] })), 200)
+  assert.equal(baseLimit(sel({ custom: '*.vue' })), 200)
+})
+
+test('with a positive filter the list is the exact search as soon as it answers, before the base', () => {
+  const exact = ok([m('a/views.py')])
+  assert.deepEqual(shownResult(null, exact, sel({ types: ['python'] })), { ...exact, pending: false })
+  // Nothing answered yet: an empty list that waits.
+  assert.deepEqual(shownResult(null, null, sel({ types: ['python'] })), { ok: true, matches: [], files: 0, total: 0, truncated: false, pending: true })
+  // A complete base is the list, filtered, whatever the exact search said.
+  const fromBase = shownResult(ok(BASE), ok([]), sel({ types: ['python'] }))
+  assert.equal(fromBase.ok && fromBase.total, 3)
+  // No counts for the menu until the base answers.
+  assert.equal(menuCounts(null, exact, sel({ types: ['python'] })), null)
 })
 
 test('the tab keeps the coincidencias of the checked types and of the positive Personalizada globs', () => {
