@@ -8,6 +8,8 @@
 // Built from DOM nodes, never innerHTML with file or search content.
 import type { OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch } from '../src/shared/live-search.ts'
+import type { ListState } from '../src/shared/results.ts'
+import { shownResult } from '../src/shared/type-filter.ts'
 import { createSelection, type KeyOrigin } from '../src/shared/selection.ts'
 import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
 import { loadLastQuery } from '../src/shared/search-prefs.ts'
@@ -58,7 +60,9 @@ const live = createLiveSearch({
     request<SearchResult>('search', input, { signal, timeoutMs: 60_000 }).catch((err) => {
       throw new Error(failureText(err))
     }),
-  onState: (state) => {
+  onState: (live, input) => {
+    // Until the new frame draws the tree: the flat list shows what type-filter.ts says to show.
+    const state: ListState = live.kind === 'done' ? { kind: 'done', result: shownResult(live.base, live.exact, input.selection) } : live
     list.show(state)
     // New rows (or none) select the first one; while searching the old rows stay.
     if (state.kind !== 'searching') {
@@ -71,7 +75,7 @@ const live = createLiveSearch({
 const field = queryField(queryInput, live, orca.storage)
 // Modes and history come from orca.storage (not from the search document).
 void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, field, live, orca.storage)
-const mask = maskZone(document.getElementById('mask') as HTMLDivElement, live)
+maskZone(document.getElementById('mask') as HTMLDivElement, live)
 
 paintStaticIcons()
 
@@ -92,7 +96,6 @@ orca.document?.onDidChange(async (doc) => {
   if (!search || search.openedAt === lastOpenedAt) return
   const firstOpen = lastOpenedAt === -1
   lastOpenedAt = search.openedAt
-  if (firstOpen) mask.setMask(search.mask)
   const query = queryOnOpen(search, { firstOpen, lastQuery: firstOpen ? await lastQuery : '' })
   if (query !== null) field.setQuery(query)
   field.focus()
