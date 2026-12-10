@@ -68,6 +68,25 @@ test('in a linked worktree the document goes in a hidden folder that git status 
   }
 })
 
+test('the old «Buscar.orcasearch» gives its modes to the new document and is deleted', async () => {
+  const repo = makeRepo()
+  repo.write(
+    '.git/file-search/Buscar.orcasearch',
+    JSON.stringify({ version: 1, query: 'viejo', caseSensitive: true, wholeWord: true, regex: false, openedAt: 1, mask: '*.py' })
+  )
+  fakeCli()
+  const { worker } = await mountOn(repo.dir)
+  try {
+    await worker.command(COMMAND)
+    const doc = readDoc(repo.dir, '.git/file-search/Buscar en archivos.orcasearch')
+    assert.equal(doc.caseSensitive, true)
+    assert.equal(doc.wholeWord, true)
+    assert.equal(existsSync(join(repo.dir, '.git', 'file-search', 'Buscar.orcasearch')), false)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
 test('a remote workspace answers with a notice and opens nothing', async () => {
   const calls = fakeCli()
   const { worker } = await mountWithWorkspaces([{ id: 'ws-1', path: '/srv/app', hostId: 'ssh-1' }])
