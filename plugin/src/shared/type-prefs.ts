@@ -37,7 +37,7 @@ function readRecents(raw: unknown): string[] {
 
 /**
  * The old máscara, once: if it was on, its text becomes Personalizada (unless
- * a selection is already stored); if off, its text only joins the recents.
+ * a selection is already stored); otherwise its text only joins the recents.
  * Its recents carry over. Then the old keys are deleted.
  */
 async function migrate(storage: TypePrefsStorage): Promise<void> {
@@ -48,11 +48,8 @@ async function migrate(storage: TypePrefsStorage): Promise<void> {
   const stored = readSelection(await storage.get(TYPES_KEY))
   let recents = readRecents(await storage.get(CUSTOM_RECENTS_KEY))
   for (const r of [...strings(oldRecents)].reverse()) recents = rememberMask(recents, r)
-  if (mask.enabled === true && parseMask(text)) {
-    if (!stored) await storage.set(TYPES_KEY, { types: [], excludeMinified: true, custom: text })
-  } else {
-    recents = rememberMask(recents, text)
-  }
+  if (mask.enabled === true && parseMask(text) && !stored) await storage.set(TYPES_KEY, { types: [], excludeMinified: true, custom: text })
+  else recents = rememberMask(recents, text)
   await storage.set(CUSTOM_RECENTS_KEY, recents)
   await storage.delete(OLD_MASK_KEY)
   await storage.delete(OLD_MASK_RECENTS_KEY)
