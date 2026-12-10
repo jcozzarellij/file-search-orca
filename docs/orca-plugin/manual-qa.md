@@ -59,3 +59,11 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Al desplazarse arriba o abajo se cargan más líneas sin saltos; en el principio y el final del archivo no pide más.
 - [ ] ⏳ Doble clic en una línea abre el archivo en esa línea.
 - [ ] ⏳ Se ve bien en los temas claro y oscuro; un archivo binario o muy grande muestra un aviso; sin resultados, la zona se oculta.
+
+## Ctrl+clic en rutas (#10)
+- [ ] ⏳ Con Ctrl pulsado, al pasar el ratón por `'docencia/listado.html'`, `{% static 'css/app.css' %}` o `"/config/settings.py"` en la vista previa, la ruta (sin comillas) se subraya y el cursor es una mano; al soltar Ctrl el subrayado desaparece. Pulsar Ctrl con el ratón quieto también subraya.
+- [ ] ⏳ Ctrl+clic sobre un template, un estático o una ruta desde la raíz abre el archivo en una pestaña de Orca.
+- [ ] ⏳ Una ruta con varios Destinos (`base.html` en varias carpetas `templates/`) muestra una lista pequeña junto al puntero con archivo, `:línea` y carpeta; flechas y Enter o clic abren uno; Esc o un clic fuera cierran solo la lista (la pestaña sigue abierta). La lista cabe en la pestaña cerca de los bordes.
+- [ ] ⏳ Una ruta sin Destino muestra el aviso breve «No se encontró ningún Destino para «…»», que desaparece solo.
+- [ ] ⏳ Doble clic sin Ctrl sigue abriendo la línea; Ctrl+doble clic no abre la línea además del Destino.
+- [ ] ⏳ El subrayado y la lista se leen bien en los temas claro y oscuro.
