@@ -25,6 +25,9 @@ export type TypeSelection = {
   custom: string
 }
 
+/** The workspace's tipos de archivo as fileTypes answered them; `truncated`: the list was cut at FILE_TYPES_LIMIT. */
+export type WorkspaceTypes = { types: readonly FileTypeCount[]; truncated: boolean }
+
 /** The glob of «Excluir minificados». */
 export const MINIFIED_GLOB = '!*.min.*'
 
@@ -218,19 +221,20 @@ export type MenuType = {
   files: number | null
   /** The number on the right: coincidencias with a Consulta («20», «≥ 20»), else files; null when unknown. */
   count: string | null
-  /** A Consulta is shown and this type has no coincidencias in it (still selectable). */
+  /** A Consulta is shown and this type surely has no coincidencias in it (not a «≥ 0»; still selectable). */
   dimmed: boolean
   checked: boolean
 }
 
 /**
  * The type rows of the menu, in order: the workspace types by files (as
- * fileTypes answered them), then checked types missing from the workspace.
+ * fileTypes answered them), then checked types missing from the workspace
+ * (0 files, or unknown when fileTypes cut its list).
  * Before fileTypes answers (`workspace` null): the known groups, without
  * numbers. Show the first MENU_VISIBLE_TYPES and «Más tipos…» for the rest.
  */
 export function menuTypes(args: {
-  workspace: readonly FileTypeCount[] | null
+  workspace: WorkspaceTypes | null
   selection: TypeSelection
   /** menuCounts(...) for the current Consulta; null without one. */
   counts: TypeCounts | null
@@ -247,13 +251,13 @@ export function menuTypes(args: {
       type,
       files,
       count: c ? `${c.atLeast ? '≥ ' : ''}${c.count}` : files === null ? null : String(files),
-      dimmed: c !== undefined && c.count === 0,
+      dimmed: c !== undefined && c.count === 0 && !c.atLeast,
       checked: checked.has(type.id)
     })
   }
-  if (workspace) for (const t of workspace) add(fileTypeById(t.id), t.files)
+  if (workspace) for (const t of workspace.types) add(fileTypeById(t.id), t.files)
   else for (const g of FILE_TYPE_GROUPS) add(g, null)
-  for (const id of selection.types) add(fileTypeById(id), workspace ? 0 : null)
+  for (const id of selection.types) add(fileTypeById(id), workspace && !workspace.truncated ? 0 : null)
   return rows
 }
 
@@ -291,11 +295,12 @@ export function pickerButton(selection: TypeSelection): PickerButton {
 /**
  * «Filtrado por: Python, HTML» for the status line ('' without an active
  * filter). A checked type the workspace has no files of reads «Python (sin
- * archivos aquí)»; `workspace` null (fileTypes not answered yet) marks none.
+ * archivos aquí)»; `workspace` null (fileTypes not answered yet) or cut
+ * (`truncated`) marks none.
  */
-export function filterLabel(selection: TypeSelection, workspace: readonly FileTypeCount[] | null): string {
+export function filterLabel(selection: TypeSelection, workspace: WorkspaceTypes | null): string {
   if (!isFilterActive(selection)) return ''
-  const present = workspace ? new Set(workspace.filter((t) => t.files > 0).map((t) => t.id)) : null
+  const present = workspace && !workspace.truncated ? new Set(workspace.types.filter((t) => t.files > 0).map((t) => t.id)) : null
   const types = selection.types
     .map((id) => fileTypeById(id))
     .filter((t): t is FileType => t !== null)
