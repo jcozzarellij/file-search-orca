@@ -12,6 +12,7 @@ import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
 import { queryField } from './header.ts'
 import { paintStaticIcons } from './icons.ts'
+import { maskZone } from './mask.ts'
 import { resultsList } from './results-list.ts'
 import './tooltip.ts'
 
@@ -40,6 +41,7 @@ const live = createLiveSearch({
   onState: (state) => list.show(state)
 })
 const field = queryField(queryInput, live)
+const mask = maskZone(document.getElementById('mask') as HTMLDivElement, live)
 
 paintStaticIcons()
 
@@ -56,6 +58,7 @@ orca.document?.onDidChange((doc) => {
   const search = readSearchDocument(doc.content.text)
   if (!search || search.openedAt === lastOpenedAt) return
   lastOpenedAt = search.openedAt
+  mask.setMask(search.mask)
   field.setQuery(search.query)
   field.focus()
 })
