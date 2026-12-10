@@ -1,5 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { fileTypesHandler } from './file-types.ts'
+import { fileTypesHandler } from './file-types-handler.ts'
 import { registerHandlers } from './handlers.ts'
 import { registerOpenSearch } from './open-search.ts'
 import { openHandler } from './open.ts'

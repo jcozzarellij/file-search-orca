@@ -9,7 +9,6 @@
 // and src/shared/type-filter.ts. The selection is global (orca.storage,
 // src/shared/type-prefs.ts) and goes to the live search on every change.
 // Built from DOM nodes; innerHTML only for static icons.
-import type { FileTypeCount } from '../src/shared/protocol.ts'
 import type { LiveSearch } from '../src/shared/live-search.ts'
 import {
   clearFilter,
@@ -21,14 +20,14 @@ import {
   toggleType,
   type PickerEntry
 } from '../src/shared/picker-menu.ts'
-import { isFilterActive, menuTypes, pickerButton, type TypeCounts, type TypeSelection } from '../src/shared/type-filter.ts'
+import { isFilterActive, menuTypes, pickerButton, type TypeCounts, type TypeSelection, type WorkspaceTypes } from '../src/shared/type-filter.ts'
 import { loadTypePrefs, rememberCustom, saveTypeSelection, type TypePrefsStorage } from '../src/shared/type-prefs.ts'
 import { fileIcon, iconMarkup, iconSpan, type IconName } from './icons.ts'
 import { hideTooltip } from './tooltip.ts'
 
 export type TypePicker = {
   /** The tipos de archivo of the workspace (fileTypes), null until they answer. */
-  setWorkspace: (types: readonly FileTypeCount[] | null) => void
+  setWorkspace: (types: WorkspaceTypes | null) => void
   /** The counts of the current Consulta (menuCounts), null without one. */
   setCounts: (counts: TypeCounts | null) => void
 }
@@ -61,7 +60,7 @@ export function typePicker(args: {
   const { button, anchor, field, live, storage } = args
   let selection: TypeSelection = live.input().selection
   let recents: string[] = []
-  let workspace: readonly FileTypeCount[] | null = null
+  let workspaceTypes: WorkspaceTypes | null = null
   let counts: TypeCounts | null = null
   let showAll = false
   let menu: HTMLDivElement | null = null
@@ -209,7 +208,7 @@ export function typePicker(args: {
 
   function renderMenu(): void {
     if (!menu) return
-    entries = pickerEntries({ types: menuTypes({ workspace, selection, counts }), showAll, selection, recents })
+    entries = pickerEntries({ types: menuTypes({ workspace: workspaceTypes, selection, counts }), showAll, selection, recents })
     const scroll = menu.scrollTop
     listBox!.replaceChildren(...entries.filter((e) => e.kind !== 'custom').map(entryEl))
     menu.scrollTop = scroll
@@ -324,7 +323,7 @@ export function typePicker(args: {
 
   return {
     setWorkspace(types) {
-      workspace = types
+      workspaceTypes = types
       renderMenu()
     },
     setCounts(next) {

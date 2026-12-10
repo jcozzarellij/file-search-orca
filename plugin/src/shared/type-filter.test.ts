@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import type { Match, SearchResult } from './protocol.ts'
+import type { FileTypeCount, Match, SearchResult } from './protocol.ts'
 import {
   baseMask,
   countByType,
@@ -13,7 +13,8 @@ import {
   needsExactSearch,
   pickerButton,
   shownResult,
-  type TypeSelection
+  type TypeSelection,
+  type WorkspaceTypes
 } from './type-filter.ts'
 
 const sel = (patch: Partial<TypeSelection> = {}): TypeSelection => ({ types: [], excludeMinified: true, custom: '', ...patch })
@@ -25,6 +26,8 @@ const ok = (matches: Match[], truncated = false): SearchResult => ({
   total: matches.length,
   truncated
 })
+
+const ws = (types: FileTypeCount[], truncated = false): WorkspaceTypes => ({ types, truncated })
 
 const BASE = [m('a/views.py'), m('a/views.py', 9), m('a/urls.py'), m('t/listado.html'), m('src/App.vue'), m('LICENSE'), m('static/app.js')]
 
@@ -120,7 +123,7 @@ test('with a truncated base, the checked types take their count from the exact s
 
 test('the menu lists the workspace types by files, and the checked ones missing from it after them', () => {
   const rows = menuTypes({
-    workspace: [{ id: 'python', files: 40 }, { id: '.vue', files: 3 }],
+    workspace: ws([{ id: 'python', files: 40 }, { id: '.vue', files: 3 }]),
     selection: sel({ types: ['sql'] }),
     counts: null
   })
@@ -140,9 +143,20 @@ test('before fileTypes answers the menu shows the known groups without numbers',
 })
 
 test('with a consulta the menu shows coincidencias per type, dimming the types with none', () => {
+  const counts = menuCounts(ok(BASE), null, sel())
+  const rows = menuTypes({ workspace: ws([{ id: 'python', files: 40 }, { id: 'sql', files: 2 }]), selection: sel(), counts })
+  assert.deepEqual(rows.map((r) => [r.type.id, r.count, r.dimmed]), [['python', '3', false], ['sql', '0', true]])
+})
+
+test('with a truncated base a type with none yet is a minimum («≥ 0»), not dimmed', () => {
   const counts = menuCounts(ok(BASE, true), null, sel())
-  const rows = menuTypes({ workspace: [{ id: 'python', files: 40 }, { id: 'sql', files: 2 }], selection: sel(), counts })
-  assert.deepEqual(rows.map((r) => [r.type.id, r.count, r.dimmed]), [['python', '≥ 3', false], ['sql', '≥ 0', true]])
+  const rows = menuTypes({ workspace: ws([{ id: 'python', files: 40 }, { id: 'sql', files: 2 }]), selection: sel(), counts })
+  assert.deepEqual(rows.map((r) => [r.type.id, r.count, r.dimmed]), [['python', '≥ 3', false], ['sql', '≥ 0', false]])
+})
+
+test('when fileTypes cut its list a checked type missing from it has an unknown file count', () => {
+  const rows = menuTypes({ workspace: ws([{ id: 'python', files: 40 }], true), selection: sel({ types: ['sql'] }), counts: null })
+  assert.deepEqual(rows.map((r) => [r.type.id, r.files, r.count]), [['python', 40, '40'], ['sql', null, null]])
 })
 
 test('the filter is active with checked types or a positive or negative Personalizada, not with excluir minificados', () => {
@@ -171,8 +185,12 @@ test('the status line says what filters, and which checked types have no files h
   assert.equal(filterLabel(sel(), null), '')
   assert.equal(filterLabel(sel({ types: ['python', 'html'] }), null), 'Filtrado por: Python, HTML')
   assert.equal(
-    filterLabel(sel({ types: ['python', 'html'] }), [{ id: 'html', files: 3 }]),
+    filterLabel(sel({ types: ['python', 'html'] }), ws([{ id: 'html', files: 3 }])),
     'Filtrado por: Python (sin archivos aquí), HTML'
   )
-  assert.equal(filterLabel(sel({ types: ['python'], custom: '*.vue, !tests/*' }), [{ id: 'python', files: 1 }]), 'Filtrado por: Python, *.vue, !tests/*')
+  assert.equal(filterLabel(sel({ types: ['python'], custom: '*.vue, !tests/*' }), ws([{ id: 'python', files: 1 }])), 'Filtrado por: Python, *.vue, !tests/*')
+})
+
+test('when fileTypes cut its list no checked type is marked as missing', () => {
+  assert.equal(filterLabel(sel({ types: ['python', 'html'] }), ws([{ id: 'html', files: 3 }], true)), 'Filtrado por: Python, HTML')
 })

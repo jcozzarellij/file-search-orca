@@ -165,6 +165,8 @@ export type FileTypesResult = Result<{
   types: FileTypeCount[]
   /** Every file listed, with or without type. */
   files: number
+  /** There were more types than FILE_TYPES_LIMIT: `types` lacks the smallest ones. */
+  truncated: boolean
 }>
 
 /** Most types one fileTypes answer carries. */

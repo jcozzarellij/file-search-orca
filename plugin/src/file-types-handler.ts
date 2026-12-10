@@ -20,9 +20,8 @@ export async function fileTypesOf(root: string, signal: AbortSignal): Promise<Fi
   const name = (id: string) => fileTypeById(id)?.name ?? id
   const types = [...counts]
     .map(([id, files]) => ({ id, files }))
-    .sort((a, b) => b.files - a.files || (name(a.id) < name(b.id) ? -1 : name(a.id) > name(b.id) ? 1 : 0))
-    .slice(0, FILE_TYPES_LIMIT)
-  return { ok: true, types, files: listed.files.length }
+    .sort((a, b) => b.files - a.files || name(a.id).localeCompare(name(b.id)))
+  return { ok: true, types: types.slice(0, FILE_TYPES_LIMIT), files: listed.files.length, truncated: types.length > FILE_TYPES_LIMIT }
 }
 
 export async function fileTypesHandler(_input: unknown, ctx: HandlerContext): Promise<FileTypesResult> {

@@ -1,6 +1,7 @@
 // The fileTypes handler: `rg --files` (the bundled rg.exe) over real temp
 // folders, with the same rules as search.
 import { afterEach, assert, test } from 'orca/testing'
+import { FILE_TYPES_LIMIT } from '../src/shared/protocol.ts'
 import { cleanupTemps, makeFolder, makeRepo, mountOn, mountWithWorkspaces } from './helpers.ts'
 
 afterEach(cleanupTemps)
@@ -38,6 +39,16 @@ test('fileTypes counts the workspace files by type, most files first', async () 
     { id: 'text', files: 1 }
   ])
   assert.equal(res.files, 9)
+  assert.equal(res.truncated, false)
+})
+
+test('fileTypes with more types than FILE_TYPES_LIMIT cuts the list and says so', async () => {
+  const files: Record<string, string> = {}
+  for (let i = 0; i <= FILE_TYPES_LIMIT; i++) files[`f${i}.x${i}`] = ''
+  const res = await fileTypes(makeFolder(files).dir)
+  assert.equal(res.ok, true)
+  assert.equal(res.types.length, FILE_TYPES_LIMIT)
+  assert.equal(res.truncated, true)
 })
 
 test('fileTypes follows the search rules: .gitignore, hidden files, never .git nor the search document', async () => {
@@ -53,7 +64,7 @@ test('fileTypes follows the search rules: .gitignore, hidden files, never .git n
 
 test('fileTypes in an empty folder answers no types', async () => {
   const res = await fileTypes(makeFolder().dir)
-  assert.deepEqual(res, { ok: true, types: [], files: 0 })
+  assert.deepEqual(res, { ok: true, types: [], files: 0, truncated: false })
 })
 
 test('without a focused workspace fileTypes answers a notice', async () => {

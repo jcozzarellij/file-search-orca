@@ -35,7 +35,7 @@ test('checked types narrow the total and name the filter', () => {
   const s = statusLine(
     { kind: 'done', base: ok([m('a.py'), m('b.html')]), exact: null, exactPending: false },
     input({ selection: { types: ['python'], excludeMinified: true, custom: '' } }),
-    [{ id: 'python', files: 4 }]
+    { types: [{ id: 'python', files: 4 }], truncated: false }
   )
   assert.equal(s.text, '1 coincidencia en 1 archivo')
   assert.equal(s.filter, 'Filtrado por: Python')
@@ -64,6 +64,11 @@ test('a failed search shows its error', () => {
 })
 
 test('the filter shows also without a consulta, so an empty list never misleads', () => {
-  const s = statusLine({ kind: 'idle' }, { ...EMPTY_INPUT, selection: { types: ['sql'], excludeMinified: true, custom: '' } }, [])
+  const s = statusLine({ kind: 'idle' }, { ...EMPTY_INPUT, selection: { types: ['sql'], excludeMinified: true, custom: '' } }, { types: [], truncated: false })
   assert.equal(s.filter, 'Filtrado por: SQL (sin archivos aquí)')
+})
+
+test('while searching, Expandir and Contraer todo act on the rows still on screen', () => {
+  assert.equal(statusLine({ kind: 'searching' }, input(), null, true).hasRows, true)
+  assert.equal(statusLine({ kind: 'searching' }, input(), null, false).hasRows, false)
 })

@@ -8,13 +8,13 @@
 // - preview.ts and targets.ts: the Vista previa and its Ctrl+click Destinos;
 // - src/shared/live-search.ts: search while typing, cancelling the previous one.
 // Built from DOM nodes, never innerHTML with file or search content.
-import type { FileTypeCount, FileTypesResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
+import type { FileTypesResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch, type LiveInput, type LiveState } from '../src/shared/live-search.ts'
-import { createResultsTree, type KeyOrigin } from '../src/shared/results-tree.ts'
+import { createResultsTree, type Caret, type KeyOrigin } from '../src/shared/results-tree.ts'
 import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
 import { loadLastQuery } from '../src/shared/search-prefs.ts'
 import { statusLine } from '../src/shared/status-line.ts'
-import { menuCounts, shownResult } from '../src/shared/type-filter.ts'
+import { menuCounts, shownResult, type WorkspaceTypes } from '../src/shared/type-filter.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
 import { modesAndHistory, queryField } from './header.ts'
@@ -60,8 +60,10 @@ view = treeView(listEl, tree)
 const status = statusView(document.getElementById('status') as HTMLElement, { expandAll: tree.expandAll, collapseAll: tree.collapseAll })
 
 /** The tipos de archivo of this tab's workspace (fileTypes), null until they answer. */
-let workspaceTypes: readonly FileTypeCount[] | null = null
+let workspaceTypes: WorkspaceTypes | null = null
 let lastState: { state: LiveState; input: LiveInput } | null = null
+/** The base search whose coincidencias the list shows. */
+let drawnBase: SearchResult | null = null
 /** Set right after `live` (it needs it); the first states arrive before. */
 let picker: TypePicker | null = null
 
@@ -73,14 +75,18 @@ const live = createLiveSearch({
     }),
   onState: (state, input) => {
     lastState = { state, input }
-    status.show(statusLine(state, input, workspaceTypes))
+    status.show(statusLine(state, input, workspaceTypes, tree.rows().length > 0))
     // While a search runs the menu keeps the last counts.
     if (state.kind !== 'searching') picker?.setCounts(state.kind === 'done' ? menuCounts(state.base, state.exact, input.selection) : null)
     // While the base search runs the old rows stay; new rows (or none) select the first coincidencia.
     if (state.kind === 'searching') return
     const shown = state.kind === 'done' ? shownResult(state.base, state.exact, input.selection) : null
-    view?.fresh()
-    tree.setMatches(shown?.ok ? shown.matches : [])
+    // The same base again (a type checked, the exact search answering): a refilter keeps collapsed files and the selection.
+    const base = state.kind === 'done' ? state.base : null
+    const refilter = base !== null && base === drawnBase
+    drawnBase = base
+    if (!refilter) view?.fresh()
+    tree.setMatches(shown?.ok ? shown.matches : [], { keep: refilter })
   }
 })
 const field = queryField(queryInput, live, orca.storage)
@@ -101,9 +107,9 @@ function loadWorkspaceTypes(): void {
   request<FileTypesResult>('fileTypes', {}, { timeoutMs: 30_000 }).then(
     (res) => {
       if (mine !== typesAsk || !res.ok) return
-      workspaceTypes = res.types
+      workspaceTypes = { types: res.types, truncated: res.truncated }
       picker?.setWorkspace(workspaceTypes)
-      if (lastState) status.show(statusLine(lastState.state, lastState.input, workspaceTypes))
+      if (lastState) status.show(statusLine(lastState.state, lastState.input, workspaceTypes, tree.rows().length > 0))
     },
     () => undefined
   )
@@ -152,8 +158,17 @@ function keyOrigin(target: EventTarget | null): KeyOrigin {
   if (target === document.body || target === document.documentElement || listEl.contains(target as Node)) return 'list'
   return 'other'
 }
+/** Where the field's text cursor is: → and ← reach the tree only from its end or its start. */
+function caretOf(input: HTMLInputElement): Caret {
+  const { selectionStart: start, selectionEnd: end, value } = input
+  if (start === null || start !== end) return 'middle'
+  if (!value.length) return 'both'
+  return start === 0 ? 'start' : start === value.length ? 'end' : 'middle'
+}
 document.addEventListener('keydown', (e) => {
-  if (tree.handleKey({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, origin: keyOrigin(e.target) })) {
+  const origin = keyOrigin(e.target)
+  const caret = origin === 'field' ? caretOf(queryInput) : undefined
+  if (tree.handleKey({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, origin, caret })) {
     e.preventDefault()
   }
 })
