@@ -10,7 +10,9 @@
 // column 1-based in UTF-16 units, as Match.column. Lines are only added at
 // either end, never rebuilt, so underlines drawn on them survive scrolling.
 // The coincidencia's hits are a CSS Custom Highlight over that same text node
-// (::highlight(preview-hit) in search.html), so the node stays single.
+// (::highlight(preview-hit) in search.html), so the node stays single; so are
+// the syntax colours (editor/syntax-colors.ts, from shared/highlight.ts with
+// the state the worker gives for each chunk's first line).
 // Built from DOM nodes, never innerHTML with file content.
 import type { Match, PreviewInput, PreviewResult } from '../src/shared/protocol.ts'
 import { splitPath } from '../src/shared/paths.ts'
@@ -25,8 +27,10 @@ import {
   type PreviewWindow
 } from '../src/shared/preview-window.ts'
 import { fileLook } from '../src/shared/file-types.ts'
+import { highlightLines, languageOf, type Token } from '../src/shared/highlight.ts'
 import { failureText, request } from './bridge.ts'
 import { fileIcon, iconMarkup } from './icons.ts'
+import { SYNTAX_PRIORITY, syntaxColors } from './syntax-colors.ts'
 
 export type Position = { path: string; line: number; column: number }
 
@@ -46,6 +50,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
   // CSS Custom Highlights (Chromium 105+); without them only the line is highlighted.
   // HighlightRegistry is maplike, but TypeScript's DOM types leave out its Map methods.
   const highlights = typeof Highlight === 'function' ? (CSS.highlights as unknown as Map<string, Highlight>) : undefined
+  const colors = syntaxColors()
   const title = document.createElement('div')
   title.className = 'pv-h'
   const openButton = document.createElement('button')
@@ -74,7 +79,13 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
   let loading = false
   let generation = 0
 
-  function lineEl(n: number, text: string): HTMLDivElement {
+  /** The rows of an answer, coloured from the state its first line starts in. */
+  function rowsOf(res: { first: number; lines: string[]; state: string }): HTMLDivElement[] {
+    const { tokens } = highlightLines(languageOf(path), res.lines, res.state)
+    return res.lines.map((t, i) => lineEl(res.first + i, t, tokens[i]))
+  }
+
+  function lineEl(n: number, text: string, tokens: readonly Token[]): HTMLDivElement {
     const row = document.createElement('div')
     row.className = 'pline'
     row.dataset.line = String(n)
@@ -84,7 +95,9 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     num.textContent = String(n)
     const t = document.createElement('span')
     t.className = 'ptext'
-    t.append(document.createTextNode(text))
+    const node = document.createTextNode(text)
+    t.append(node)
+    colors.paint(node, tokens)
     row.append(num, t)
     return row
   }
@@ -104,7 +117,11 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
             return r
           })
       : []
-    if (ranges.length) highlights.set(HIT_HIGHLIGHT, new Highlight(...ranges))
+    if (ranges.length) {
+      const hit = new Highlight(...ranges)
+      hit.priority = SYNTAX_PRIORITY + 1
+      highlights.set(HIT_HIGHLIGHT, hit)
+    }
     else highlights.delete(HIT_HIGHLIGHT)
   }
 
@@ -124,6 +141,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     hitLine = 0
     hitRanges = []
     paintHits()
+    colors.clear()
     loading = false
     title.replaceChildren()
     lines.replaceChildren()
@@ -139,7 +157,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     try {
       const res = await fetchRange(req, controller.signal)
       if (mine !== generation || !res.ok) return
-      const rows = res.lines.map((t, i) => lineEl(res.first + i, t))
+      const rows = rowsOf(res)
       if (dir === 'down') lines.append(...rows)
       else {
         // Keep what the reader sees where it was while lines appear above.
@@ -220,7 +238,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
           if (mine !== generation) return
           loading = false
           if (!res.ok) return notice(res.error)
-          lines.replaceChildren(...res.lines.map((t, i) => lineEl(res.first + i, t)))
+          lines.replaceChildren(...rowsOf(res))
           win = windowOf(res)
           paintHits()
           lines.querySelector('.hit')?.scrollIntoView({ block: 'center' })
