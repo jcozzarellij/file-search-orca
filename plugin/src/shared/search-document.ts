@@ -8,11 +8,13 @@ const DEFAULT_DOCUMENT: Omit<SearchDocument, 'openedAt'> = {
   query: '',
   caseSensitive: false,
   wholeWord: false,
-  regex: false,
-  mask: { enabled: false, text: '' }
+  regex: false
 }
 
-/** Reads a search document back; null when the text is not one. */
+/**
+ * Reads a search document back; null when the text is not one. The `mask` of
+ * older documents is ignored: the selector de tipos lives in orca.storage.
+ */
 export function readSearchDocument(text: string): SearchDocument | null {
   let raw: any
   try {
@@ -28,16 +30,12 @@ export function readSearchDocument(text: string): SearchDocument | null {
     caseSensitive: bool(raw.caseSensitive),
     wholeWord: bool(raw.wholeWord),
     regex: bool(raw.regex),
-    mask: {
-      enabled: bool(raw.mask?.enabled),
-      text: typeof raw.mask?.text === 'string' ? raw.mask.text : ''
-    },
     openedAt: typeof raw.openedAt === 'number' ? raw.openedAt : 0
   }
 }
 
 /**
- * The document to write on Ctrl+Shift+F: the previous one's modes and mask,
+ * The document to write on Ctrl+Shift+F: the previous one's modes,
  * with `query` (selected text) as consulta when given, else none: the last
  * consulta lives in orca.storage (search-prefs.ts) and the open tab keeps what
  * its field holds. `openedAt` changes on every open, so an open tab always gets

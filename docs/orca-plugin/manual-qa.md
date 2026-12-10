@@ -8,7 +8,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 
 ## Open and close (#3)
 - [ ] ⏳ Approving the plugin lists "Runs "Buscar en archivos" instead of Orca's own sidebar.search.toggle".
-- [ ] ⏳ Ctrl+Shift+F opens the "Buscar" tab (`Buscar.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
+- [ ] ⏳ Ctrl+Shift+F opens the "Buscar en archivos" tab (`Buscar en archivos.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
 - [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
 - [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
 - [ ] ⏳ After Ctrl+Shift+F the field shows the previous consulta selected, but the keys reach it only after a click in the tab: Orca focuses the tab, not the frame inside it, and a frame cannot take the keyboard focus by itself (`window.focus()` + `input.focus()` leave `document.hasFocus()` false; verified live).

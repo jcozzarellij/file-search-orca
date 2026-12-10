@@ -29,14 +29,12 @@ export type SearchDocument = {
   caseSensitive: boolean
   wholeWord: boolean
   regex: boolean
-  /** Máscara de archivos: its checkbox and text. */
-  mask: { enabled: boolean; text: string }
   /** When Ctrl+Shift+F wrote it (ms); a new value makes an open tab take the focus again. */
   openedAt: number
 }
 
 
-/** search: the consulta with its modes and máscara de archivos. */
+/** search: the consulta with its modes and the globs of the selector de tipos. */
 export type SearchInput = {
   /** Consulta; empty (or only spaces) answers with no coincidencias. */
   query: string
@@ -44,7 +42,10 @@ export type SearchInput = {
   caseSensitive?: boolean
   wholeWord?: boolean
   regex?: boolean
-  /** Máscara de archivos as globs (`*.py`, `!*.min.js`); null or empty = every file. */
+  /**
+   * ripgrep globs (`*.py`, `!*.min.*`); null or empty = every file. The tab sends
+   * baseMask(...) or exactMask(...) from shared/type-filter.ts.
+   */
   mask?: string[] | null
   /** Most coincidencias returned (default SEARCH_LIMIT). */
   limit?: number
