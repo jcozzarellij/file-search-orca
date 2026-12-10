@@ -10,6 +10,9 @@
   "pluginApi": 1,
   "main": "src/worker.ts",
   "contributes": {
+    "commands": [
+      { "id": "file-search.open", "title": "Buscar en archivos", "replaces": "sidebar.search.toggle" }
+    ],
     "customEditors": [
       { "id": "search", "title": "Buscar", "extensions": [".orcasearch"], "entry": "editor/search.html", "frame": "isolated" }
     ]
