@@ -6,10 +6,16 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] `npm run release` publishes `dist`; "Añadir plugin → Desde una URL de Git" installs it and Orca lists `File Search` with its grants.
 - [ ] ⏳ A `.orcasearch` file inside the workspace opens in the plugin's tab and the tab shows the workspace name.
 
-## Open and close
-- [ ] ⏳ Ctrl+Shift+F opens the "Buscar" tab; pressed again it focuses the same tab.
-- [ ] ⏳ The query field has focus, with the previous text selected.
-- [ ] ⏳ Esc and the tab's × close it. If the plugin fails, Orca's own search opens.
+## Open and close (#3)
+- [ ] ⏳ Approving the plugin lists "Runs "Buscar en archivos" instead of Orca's own sidebar.search.toggle".
+- [ ] ⏳ Ctrl+Shift+F opens the "Buscar" tab (`Buscar.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
+- [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
+- [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again.
+- [ ] ⏳ Esc closes the tab; so does the tab's ×.
+- [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
+- [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
+- [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
+- [ ] ⏳ The plugin's page in Orca switches the replacement off: Ctrl+Shift+F opens Orca's own Search again; switching it back on restores the tab.
 
 ## Query and modes
 - [ ] ⏳ Results update while typing; a search in progress is cancelled by further typing.

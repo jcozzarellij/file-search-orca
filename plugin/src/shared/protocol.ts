@@ -19,3 +19,21 @@ export type Failure = {
 export type Result<T> = ({ ok: true } & T) | Failure
 
 export type PingResult = Result<{ workspace: WorkspaceInfo }>
+
+/** What a search document (`.orcasearch`) holds: the search tab's initial state. */
+export type SearchDocument = {
+  version: 1
+  /** Consulta shown (selected) when the tab opens. */
+  query: string
+  /** Modes: Cc, W and .* */
+  caseSensitive: boolean
+  wholeWord: boolean
+  regex: boolean
+  /** Máscara de archivos: its checkbox and text. */
+  mask: { enabled: boolean; text: string }
+  /** When Ctrl+Shift+F wrote it (ms); a new value makes an open tab take the focus again. */
+  openedAt: number
+}
+
+/** closeSearch: the tab asks to be closed (Esc). */
+export type CloseSearchResult = Result<{}>

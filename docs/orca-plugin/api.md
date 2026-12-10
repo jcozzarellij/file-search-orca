@@ -7,7 +7,7 @@ Reference for `plugin/`. Authority: the typings `npm run types` writes to `plugi
 
 Strict: any unknown key at any level is refused. `engines.orca` must be >= the newest "Since" of every field used.
 
-Manifest of this project (`plugin/orca-plugin.json`, validated with `orca plugin validate`). Ticket #2 ships a worker plus a placeholder custom editor; later tickets add the command that replaces `sidebar.search.toggle` and the real tab:
+Manifest of this project (`plugin/orca-plugin.json`, validated with `orca plugin validate`). Ticket #2 ships a worker plus a placeholder custom editor; #3 adds the command that replaces `sidebar.search.toggle` (Ctrl+Shift+F):
 
 ```json
 {
@@ -20,6 +20,9 @@ Manifest of this project (`plugin/orca-plugin.json`, validated with `orca plugin
   "pluginApi": 1,
   "main": "src/worker.ts",
   "contributes": {
+    "commands": [
+      { "id": "file-search.open", "title": "Buscar en archivos", "replaces": "sidebar.search.toggle" }
+    ],
     "customEditors": [
       { "id": "search", "title": "Buscar", "extensions": [".orcasearch"], "entry": "editor/search.html", "frame": "isolated" }
     ]
@@ -136,6 +139,13 @@ await orca.host.call('editor.open', { workspaceId, path: 'src/a b/ñ.ts' })  // 
   1. Spawn the CLI: `execFile('orca', ['plugin', 'open', 'local.<id>', '--panel', '<panelId>'])` (shows the panel in the right sidebar, opening the sidebar if closed; never focuses the window). Verified live through `cmd.exe` (see the Windows gotcha above); list + open take about 1 s. Note: the plugin key differs between dev folder (`local.<id>`) and installed (`<owner>.<id>`); derive it or make it a setting. Must finish well under 2 s or Orca also runs its own action.
   2. Toggle semantics (closing when already shown) are not available from the API; the panel could tell the worker it is visible (request on load / `pagehide`) and the worker then calls `commands.run('sidebar.right.toggle')`. Implemented in `plugin/src/orca-cli.ts` with a `panel.presence` long-poll; verified live.
 - Test: `worker.command('<id>')` in `mountWorker` runs the handler (verified).
+
+### Ctrl+Shift+F: the search tab (#3)
+- Orca's default binding of Ctrl+Shift+F (`Mod+Shift+F`, scope `global`) is `sidebar.search.toggle` ("Show Search"), read from Orca 1.4.299's `resources\app.asar.unpacked\out\shared\keybindings\definitions-core-1.js`. No other default binding uses it. So the manifest command `file-search.open` with `"replaces": "sidebar.search.toggle"` takes the shortcut and **no `contributes.keybindings` entry is declared** (one for `Mod+Shift+F` would duplicate it). If the person rebinds Show Search in Orca, the plugin follows that binding. To verify live: the shortcut also reaches Orca while a file editor or a plugin frame has focus.
+- `plugin/src/open-search.ts` writes the search document (`Buscar.orcasearch`) and opens it with `orca file open <rel> --worktree path:<root> --focus --json` through `orcaCli()`. Location (`plugin/src/search-location.ts`, file system only, no git process so the command stays well under 2 s): `.git/file-search/` when the workspace root holds a `.git` folder; else `.file-search/`, added once to the repo's `info/exclude` (common git dir, found by walking up and following `gitdir:`/`commondir`); in a folder with no repo, `.file-search/` as is.
+- **No host method reads the text selected in Orca's editor**, and a replaced command gets no arguments from the shortcut. The command takes `args.query` when given (palette or tests); otherwise the tab shows the previous consulta, selected.
+- **No host method or CLI command closes an editor tab** (`orca file` has `open`, `diff`, `open-changed`; `orca tab close` is for browser tabs). Esc in the tab asks the worker (`closeSearch`) to delete the search document, relying on Orca to drop the tab of a deleted file: UNVERIFIED live.
+- A remote workspace (or none focused) returns the notice text as the command result instead of throwing, so Orca does not run its own search there. Any other failure throws, and Orca runs its native search.
 
 ### Only through the orca CLI
 Some of Orca's own UI has no host method; the `orca` CLI reaches it. Run it from the worker through `orcaCli()` in `plugin/src/orca-cli.ts` (finds `orca.cmd`, goes through cmd.exe; tests swap it with `setOrcaCliRunner`). List the rest with `orca --help`; `orca agent-context` prints every command's schema.

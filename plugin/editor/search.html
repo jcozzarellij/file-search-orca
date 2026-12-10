@@ -18,9 +18,15 @@ body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: f
   font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
 .note { padding: 14px; color: var(--muted); font-family: var(--font); font-size: var(--size); line-height: var(--lh); }
 .note.err { color: var(--orca-destructive, #f14c4c); }
+.bar { display: flex; padding: 10px 14px 0; }
+#query { flex: 1; min-width: 0; padding: 5px 8px; color: var(--fg); background: var(--orca-input, transparent);
+  border: 1px solid var(--line); border-radius: var(--orca-radius, 4px); outline: none;
+  font-family: var(--font); font-size: var(--size); }
+#query:focus { border-color: var(--orca-ring, #007fd4); }
 </style>
 </head>
 <body>
+<div class="bar"><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="Buscar en archivos" aria-label="Consulta" /></div>
 <div id="status" class="note">Buscar…</div>
 <script type="module" src="./search.ts"></script>
 </body>
