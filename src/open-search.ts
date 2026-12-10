@@ -5,7 +5,7 @@
 // its own search, so failures throw; a workspace that cannot be searched
 // (remote, none focused) answers with a notice instead.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { orcaCli } from './orca-cli.ts'
 import { WorkspaceError, resolveWorkspace } from './workspace.ts'
@@ -16,23 +16,33 @@ import { initialSearchDocument, readSearchDocument } from './shared/search-docum
 export const OPEN_SEARCH_COMMAND = 'file-search.open'
 /** The tab shows this name (Orca names a custom editor's tab after its file). */
 export const SEARCH_DOCUMENT_NAME = 'Buscar en archivos.orcasearch'
+/** The name of the search document before it was SEARCH_DOCUMENT_NAME: read once for its modes, then deleted. */
+export const OLD_SEARCH_DOCUMENT_NAME = 'Buscar.orcasearch'
 
 
 function summary(res: { code: number; stdout: string; stderr: string }): string {
   return (res.stderr || res.stdout).trim().split(/\r?\n/)[0] || `exit code ${res.code}`
 }
 
+function readDocument(file: string) {
+  return existsSync(file) ? readSearchDocument(readFileSync(file, 'utf8')) : null
+}
+
 /**
  * Writes the search document of the workspace (keeping the previous modes;
  * the consulta only when text was selected) and returns its path relative
- * to the workspace root.
+ * to the workspace root. An old OLD_SEARCH_DOCUMENT_NAME next to it is the
+ * previous document when there is no newer one, and is deleted.
  */
 export function writeSearchDocument(root: string, query?: string): string {
-  const rel = `${ignoredSearchDocumentFolder(root)}/${SEARCH_DOCUMENT_NAME}`
+  const folder = ignoredSearchDocumentFolder(root)
+  const rel = `${folder}/${SEARCH_DOCUMENT_NAME}`
   const file = join(root, ...rel.split('/'))
-  const previous = existsSync(file) ? readSearchDocument(readFileSync(file, 'utf8')) : null
+  const oldFile = join(root, ...folder.split('/'), OLD_SEARCH_DOCUMENT_NAME)
+  const previous = readDocument(file) ?? readDocument(oldFile)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(initialSearchDocument(previous, query, Date.now()), null, 1))
+  rmSync(oldFile, { force: true })
   return rel
 }
 
