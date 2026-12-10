@@ -1,14 +1,22 @@
 // The search handler: the bundled rg.exe over real temp folders with spaces
 // and ñ in their paths.
 import { afterEach, assert, test } from 'orca/testing'
-import { writeFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { BUNDLED_RIPGREP, setBundledRipgrep } from '../src/ripgrep.ts'
 import { setOrcaCliRunner } from '../src/orca-cli.ts'
 import { searchFolder } from '../src/search.ts'
+import { effectiveMask } from '../src/shared/masks.ts'
 import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
 
 let restoreCli: (() => void) | null = null
+let restoreRg: (() => void) | null = null
+let savedPath: string | undefined
 afterEach(() => {
+  restoreRg?.()
+  restoreRg = null
+  if (savedPath !== undefined) process.env.PATH = savedPath
+  savedPath = undefined
   restoreCli?.()
   restoreCli = null
   cleanupTemps()
@@ -133,6 +141,38 @@ test('cancelling a search kills ripgrep and answers that it was cancelled', asyn
   assert.deepEqual(await searchFolder(folder.dir, { query: 'aguja' }, AbortSignal.abort()), { ok: false, error: 'Búsqueda cancelada.' })
 })
 
+test('Cc distinguishes `Profesor` from `profesor`; without it both are found', async () => {
+  const folder = makeFolder({ 'a.py': 'Profesor = 1\nprofesor = 2\n' })
+  const lines = (res: any) => res.matches.map((m: any) => m.line)
+  assert.deepEqual(lines(await search(folder.dir, { query: 'Profesor' })), [1, 2])
+  assert.deepEqual(lines(await search(folder.dir, { query: 'Profesor', caseSensitive: true })), [1])
+  assert.deepEqual(lines(await search(folder.dir, { query: 'profesor', caseSensitive: true })), [2])
+})
+
+test('W finds `profesor` but not `profesores`', async () => {
+  const folder = makeFolder({ 'a.py': 'profesores = []\nprofesor = 1\n' })
+  const all = await search(folder.dir, { query: 'profesor' })
+  assert.deepEqual(all.matches.map((m: any) => m.line), [1, 2])
+  const whole = await search(folder.dir, { query: 'profesor', wholeWord: true })
+  assert.deepEqual(whole.matches.map((m: any) => m.line), [2])
+})
+
+test('a regex like `render\\(.*listado` matches; the same text is literal without .*', async () => {
+  const folder = makeFolder({ 'v.py': "return render(request, 'listado.html')\nrender(x)\n" })
+  const regex = await search(folder.dir, { query: 'render\\(.*listado', regex: true })
+  assert.deepEqual(regex.matches.map((m: any) => [m.line, m.ranges]), [[1, [[7, 31]]]])
+  const literal = await search(folder.dir, { query: 'render\\(.*listado' })
+  assert.deepEqual(literal.matches, [])
+})
+
+test('an invalid regex answers with a clear error instead of an empty list', async () => {
+  const folder = makeFolder({ 'a.py': 'f(x)\n' })
+  const res = await search(folder.dir, { query: 'f(', regex: true })
+  assert.equal(res.ok, false)
+  assert.ok(res.error.startsWith('Expresión regular inválida'), res.error)
+  assert.ok(res.error.includes('f('), res.error)
+})
+
 test('the search document is never a coincidencia, in .git or in the hidden folder', async () => {
   const repo = makeRepo({ 'app.py': 'aguja\n' })
   const wt = makeWorktree(repo)
@@ -147,4 +187,95 @@ test('the search document is never a coincidencia, in .git or in the hidden fold
       await worker.deactivate()
     }
   }
+})
+
+test('without the bundled rg.exe the search uses the rg on the PATH', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const bin = makeFolder({})
+  copyFileSync(BUNDLED_RIPGREP, join(bin.dir, 'rg.exe'))
+  restoreRg = setBundledRipgrep(join(bin.dir, 'no-existe', 'rg.exe'))
+  savedPath = process.env.PATH
+  process.env.PATH = bin.dir
+  const res = await search(folder.dir, { query: 'aguja' })
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.matches.map((m: any) => [m.path, m.line]), [['a.py', 1]])
+})
+
+test('with no ripgrep at all the search answers a clear error, and the next one works', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const empty = makeFolder({})
+  const { worker } = await mountOn(folder.dir)
+  try {
+    restoreRg = setBundledRipgrep(join(empty.dir, 'no-existe', 'rg.exe'))
+    savedPath = process.env.PATH
+    process.env.PATH = empty.dir
+    const failed: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(failed.ok, false)
+    assert.match(failed.error, /No se encontró ripgrep/)
+    restoreRg?.()
+    restoreRg = null
+    process.env.PATH = savedPath
+    const ok: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(ok.ok, true)
+    assert.equal(ok.total, 1)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('a failing search (invalid regex) does not stop the next one', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const { worker } = await mountOn(folder.dir)
+  try {
+    const bad: any = await worker.request('search', { query: '(', regex: true } as any)
+    assert.equal(bad.ok, false)
+    const ok: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(ok.ok, true)
+    assert.equal(ok.total, 1)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+// Máscara de archivos: the tab sends effectiveMask(...) (globs when the checkbox is on, null when off).
+const MASK_FILES = {
+  'docencia/urls.py': 'path = "profesor"\n',
+  'docencia/views.py': 'class profesor: pass\n',
+  'docencia/listado.html': '<p>profesor</p>\n',
+  'static/app.js': 'var profesor = 1\n',
+  'static/app.min.js': 'var profesor=1\n',
+  'notas/leeme.md': 'profesor\n'
+}
+
+async function pathsFor(mask: { enabled: boolean; text: string }): Promise<string[]> {
+  const folder = makeFolder(MASK_FILES)
+  const res = await search(folder.dir, { query: 'profesor', mask: effectiveMask(mask) })
+  assert.equal(res.ok, true)
+  return res.matches.map((m: any) => m.path).sort()
+}
+
+test('a simple máscara limits the search by extension or by file name', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.py' }), ['docencia/urls.py', 'docencia/views.py'])
+  assert.deepEqual(await pathsFor({ enabled: true, text: 'urls.py' }), ['docencia/urls.py'])
+})
+
+test('several máscaras separated by commas add up', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.py, *.html' }), [
+    'docencia/listado.html',
+    'docencia/urls.py',
+    'docencia/views.py'
+  ])
+})
+
+test('a negated máscara leaves files out', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.js, !*.min.js' }), ['static/app.js'])
+  assert.deepEqual(await pathsFor({ enabled: true, text: '!*.js, !*.md' }), [
+    'docencia/listado.html',
+    'docencia/urls.py',
+    'docencia/views.py'
+  ])
+})
+
+test('a disabled máscara searches every file', async () => {
+  assert.equal((await pathsFor({ enabled: false, text: '*.py' })).length, 6)
 })

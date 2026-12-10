@@ -11,8 +11,9 @@ import { createSelection } from '../src/shared/selection.ts'
 import { readSearchDocument } from '../src/shared/search-document.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
-import { queryField } from './header.ts'
+import { modesAndHistory, queryField } from './header.ts'
 import { paintStaticIcons } from './icons.ts'
+import { maskZone } from './mask.ts'
 import { resultsList } from './results-list.ts'
 import './tooltip.ts'
 
@@ -45,6 +46,9 @@ const live = createLiveSearch({
   }
 })
 const field = queryField(queryInput, live)
+// Modes and history come from orca.storage (not from the search document).
+void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, live, orca.storage)
+const mask = maskZone(document.getElementById('mask') as HTMLDivElement, live)
 
 paintStaticIcons()
 
@@ -61,6 +65,7 @@ orca.document?.onDidChange((doc) => {
   const search = readSearchDocument(doc.content.text)
   if (!search || search.openedAt === lastOpenedAt) return
   lastOpenedAt = search.openedAt
+  mask.setMask(search.mask)
   field.setQuery(search.query)
   field.focus()
 })
