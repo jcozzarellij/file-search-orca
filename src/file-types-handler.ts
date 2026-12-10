@@ -1,7 +1,9 @@
 // The `fileTypes` handler: how many files of each tipo de archivo the
 // workspace has, for the selector de tipos. Lists them with `rg --files` and
 // WORKSPACE_FILTERS, the same rules as search (.gitignore, hidden files, never
-// .git nor the search document's folder).
+// .git nor the search document's folder). An answer is kept FILE_TYPES_CACHE_MS
+// per workspace folder: the tab asks on each Ctrl+Shift+F and `rg --files`
+// takes ~200 ms on 18 000 files, competing with the first search.
 import type { HandlerContext } from './handlers.ts'
 import { listFiles } from './ripgrep.ts'
 import { fileTypeById, fileTypeOf } from './shared/file-types.ts'
@@ -24,7 +26,17 @@ export async function fileTypesOf(root: string, signal: AbortSignal): Promise<Fi
   return { ok: true, types: types.slice(0, FILE_TYPES_LIMIT), files: listed.files.length, truncated: types.length > FILE_TYPES_LIMIT }
 }
 
+/** How long an answer of fileTypes is reused for the same workspace folder. */
+export const FILE_TYPES_CACHE_MS = 10_000
+
+const cache = new Map<string, { at: number; result: FileTypesResult }>()
+
 export async function fileTypesHandler(_input: unknown, ctx: HandlerContext): Promise<FileTypesResult> {
-  const workspace = await ctx.workspace()
-  return fileTypesOf(workspace.path, ctx.signal)
+  const root = (await ctx.workspace()).path
+  const kept = cache.get(root)
+  if (kept && Date.now() - kept.at < FILE_TYPES_CACHE_MS) return kept.result
+  const result = await fileTypesOf(root, ctx.signal)
+  if (result.ok) cache.set(root, { at: Date.now(), result })
+  else cache.delete(root)
+  return result
 }

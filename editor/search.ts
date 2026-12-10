@@ -92,6 +92,8 @@ const live = createLiveSearch({
   },
   onState: (state, input) => {
     lastState = { state, input }
+    // The list is drawn (or there is nothing to search): now the tipos de archivo.
+    if (state.kind !== 'searching') queueMicrotask(loadWantedTypes)
     status.show(statusLine(state, input, workspaceTypes, tree.rows().length > 0))
     // While a search runs the menu keeps the last counts.
     if (state.kind !== 'searching') picker?.setCounts(state.kind === 'done' ? menuCounts(state.base, state.exact, input.selection) : null)
@@ -145,7 +147,24 @@ picker = typePicker({
   storage: orca.storage
 })
 
-/** Asks the workspace's tipos de archivo again (each new search document); a late answer of an older ask is dropped. */
+/**
+ * The tipos de archivo are wanted again (each new search document): asked once
+ * the first search drew its list, or after TYPES_AT_MOST_MS, so `rg --files`
+ * (~200 ms on 18 000 files) does not compete with it.
+ */
+const TYPES_AT_MOST_MS = 400
+let typesWanted = false
+function wantWorkspaceTypes(): void {
+  typesWanted = true
+  setTimeout(loadWantedTypes, TYPES_AT_MOST_MS)
+}
+function loadWantedTypes(): void {
+  if (!typesWanted) return
+  typesWanted = false
+  loadWorkspaceTypes()
+}
+
+/** Asks the workspace's tipos de archivo; a late answer of an older ask is dropped. */
 let typesAsk = 0
 function loadWorkspaceTypes(): void {
   const mine = ++typesAsk
@@ -179,7 +198,7 @@ orca.document?.onDidChange(async (doc) => {
   if (!search || search.openedAt === lastOpenedAt) return
   const firstOpen = lastOpenedAt === -1
   lastOpenedAt = search.openedAt
-  loadWorkspaceTypes()
+  wantWorkspaceTypes()
   picker?.reload()
   const query = queryOnOpen(search, { firstOpen, lastQuery: firstOpen ? await lastQuery : '' })
   if (query !== null) field.setQuery(query)
@@ -227,6 +246,6 @@ request<PingResult>('ping').then(
   },
   (err) => status.error(failureText(err))
 )
-if (!orca.document) loadWorkspaceTypes()
+if (!orca.document) wantWorkspaceTypes()
 
 field.focus()
