@@ -39,6 +39,24 @@ function applyTypography(t: Typography): void {
 
 const preview = previewZone(document.getElementById('preview') as HTMLDivElement, (pos) => openAt(pos.path, pos.line, pos.column))
 
+// Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
+// Created before `live`: createLiveSearch reports its first state at once, and onState uses it.
+const selection = createSelection({
+  onChange: (index) => {
+    list.select(index)
+    preview.show(list.matches()[index] ?? null)
+  },
+  onOpen: (index) => {
+    const m = list.matches()[index]
+    if (m) openAt(m.path, m.line, m.column)
+  },
+  onClose: () => {
+    live.dispose()
+    request<CloseSearchResult>('closeSearch').then((res) => {
+      if (!res.ok) list.show({ kind: 'done', result: res })
+    }, showFailure)
+  }
+})
 const live = createLiveSearch({
   delayMs: SEARCH_DELAY_MS,
   run: (input, signal) =>
@@ -98,23 +116,6 @@ function openAt(path: string, line: number, column: number): void {
 // Ctrl+click on a path or symbol in the Vista previa opens its Destino.
 ctrlClickTargets(preview, (t) => openAt(t.path, t.line, t.column))
 
-// Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
-const selection = createSelection({
-  onChange: (index) => {
-    list.select(index)
-    preview.show(list.matches()[index] ?? null)
-  },
-  onOpen: (index) => {
-    const m = list.matches()[index]
-    if (m) openAt(m.path, m.line, m.column)
-  },
-  onClose: () => {
-    live.dispose()
-    request<CloseSearchResult>('closeSearch').then((res) => {
-      if (!res.ok) list.show({ kind: 'done', result: res })
-    }, showFailure)
-  }
-})
 /** Arrows and Enter act on the coincidencias only from the consulta field or the list (nothing focused counts). */
 function keyOrigin(target: EventTarget | null): KeyOrigin {
   if (target === queryInput) return 'field'
