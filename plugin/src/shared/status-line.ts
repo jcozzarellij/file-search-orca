@@ -4,7 +4,7 @@
 // Pure: no DOM; the frame draws it on every live-search state.
 import { headerText } from './results.ts'
 import type { LiveInput, LiveState } from './live-search.ts'
-import { filterLabel, shownResult, type WorkspaceTypes } from './type-filter.ts'
+import { filterLabel, isFilterActive, shownResult, type WorkspaceTypes } from './type-filter.ts'
 
 export type StatusLine = {
   /** The total («20 coincidencias en 6 archivos»), «Sin coincidencias», the error, or ''. */
@@ -28,4 +28,17 @@ export function statusLine(state: LiveState, input: LiveInput, workspace: Worksp
   if (!shown.ok) return { text: shown.error, error: true, busy: false, filter: '', hasRows: false }
   const text = shown.total === 0 && !shown.pending ? 'Sin coincidencias' : headerText(shown)
   return { text, error: false, busy: shown.pending, filter, hasRows: shown.total > 0 }
+}
+
+/**
+ * The empty list's text when the selector de tipos hides every coincidencia
+ * the search found (the list then offers «Quitar filtro»); null otherwise.
+ */
+export function filteredOutNotice(state: LiveState, input: LiveInput): string | null {
+  if (state.kind !== 'done' || !state.base.ok || state.base.total === 0 || !isFilterActive(input.selection)) return null
+  const shown = shownResult(state.base, state.exact, input.selection)
+  if (!shown.ok || shown.total > 0 || shown.pending) return null
+  const { total, truncated } = state.base
+  if (total === 1 && !truncated) return 'El filtro oculta la única coincidencia de esta búsqueda'
+  return `El filtro oculta las ${total}${truncated ? '+' : ''} coincidencias de esta búsqueda`
 }

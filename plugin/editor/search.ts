@@ -13,7 +13,7 @@ import { createLiveSearch, type LiveInput, type LiveState } from '../src/shared/
 import { createResultsTree, type Caret, type KeyOrigin } from '../src/shared/results-tree.ts'
 import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
 import { loadLastQuery } from '../src/shared/search-prefs.ts'
-import { statusLine } from '../src/shared/status-line.ts'
+import { filteredOutNotice, statusLine } from '../src/shared/status-line.ts'
 import { menuCounts, shownResult, type WorkspaceTypes } from '../src/shared/type-filter.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
@@ -87,8 +87,28 @@ const live = createLiveSearch({
     drawnBase = base
     if (!refilter) view?.fresh()
     tree.setMatches(shown?.ok ? shown.matches : [], { keep: refilter })
+    const notice = filteredOutNotice(state, input)
+    if (notice) listEl.append(filteredOutState(notice))
   }
 })
+/** The empty list when the selector de tipos hides every coincidencia: why, and «Quitar filtro». */
+function filteredOutState(text: string): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'empty-state'
+  const p = document.createElement('p')
+  p.textContent = text
+  const clear = document.createElement('button')
+  clear.type = 'button'
+  clear.className = 'btn'
+  clear.textContent = 'Quitar filtro'
+  clear.addEventListener('click', () => {
+    picker?.clearFilter()
+    queryInput.focus()
+  })
+  box.append(p, clear)
+  return box
+}
+
 const field = queryField(queryInput, live, orca.storage)
 // Modes and history come from orca.storage (not from the search document).
 void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, field, live, orca.storage)
@@ -135,6 +155,7 @@ orca.document?.onDidChange(async (doc) => {
   const firstOpen = lastOpenedAt === -1
   lastOpenedAt = search.openedAt
   loadWorkspaceTypes()
+  picker?.reload()
   const query = queryOnOpen(search, { firstOpen, lastQuery: firstOpen ? await lastQuery : '' })
   if (query !== null) field.setQuery(query)
   field.focus()

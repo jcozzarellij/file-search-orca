@@ -13,6 +13,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
 - [ ] ⏳ After Ctrl+Shift+F the field shows the previous consulta selected, but the keys reach it only after a click in the tab: Orca focuses the tab, not the frame inside it, and a frame cannot take the keyboard focus by itself (`window.focus()` + `input.focus()` leave `document.hasFocus()` false; verified live).
 - [ ] Esc closes only the menus of the tab (history, selector de tipos, Destinos); no Orca API closes an editor tab, so Ctrl+W or the tab's × close it (verified live).
+- [ ] ⏳ A workspace that still has the old `Buscar.orcasearch` next to it: the first Ctrl+Shift+F keeps its modes (Aa / ab / .*) in `Buscar en archivos.orcasearch` and the old file is gone.
 - [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
 - [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
 - [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
@@ -36,22 +37,27 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 
 ## Selector de tipos
 - [ ] ⏳ At the end of the field, after a separator: «Todos» without a filter; with types, the first type's icon and extension and «+N»; only Personalizada, its text cut with `…`. With any filter the button stays in the primary colour, also after closing the tab or in another workspace (the filter is global). Its tooltip lists the whole filter.
+- [ ] ⏳ The menu's «Todos los archivos» reads «sin filtro» on its right; nothing else in the menu says «sin filtro».
 - [ ] ⏳ A click opens the menu aligned with the field's right edge, with a short scale-in; it fits the frame (scrolls when the tab is short, opens above when there is no room below). Esc, a click outside or the button close it, and the focus goes back to the field.
 - [ ] ⏳ The menu, in order: Todos los archivos, the workspace's tipos de archivo by number of files (at most 10 and «Más tipos…», which shows the rest in place), Excluir: Archivos minificados (checked by default), Recientes (if any) and Personalizada… with its field inside the menu.
-- [ ] ⏳ Counts: with a consulta, coincidencias of each type («20»); types with 0 dimmed but checkable; with a truncated search («1000+»), «≥ N»; without a consulta, the number of files. Before `fileTypes` answers, the 8 known groups show without numbers.
+- [ ] ⏳ Counts: with a consulta, coincidencias of each type («20»); types with 0 dimmed but checkable; with a truncated search («1000+»), «≥ N» and never dimmed (also «≥ 0»); without a consulta, the number of files. Before `fileTypes` answers, the 8 known groups show without numbers.
 - [ ] ⏳ Checking a type filters the list at once without closing the menu (no new search when the base was complete); with a truncated base a second search runs and the status shows «Buscando…» meanwhile; checking several types shows them all.
 - [ ] ⏳ Keyboard in the menu: ↑/↓ move (skipping titles), Space or Enter check, Enter on Personalizada focuses its field; in the field ↑/↓ leave it, Enter keeps the text in Recientes. Enter in the menu never opens a coincidencia.
 - [ ] ⏳ Personalizada accepts the old masks (`*.py, urls.py`, `!tests/*`): positive globs add to the types, `!` globs always restrict. A recent puts its text back (clicking the active one clears it).
-- [ ] ⏳ The old máscara migrates once: if it was on, its text appears in Personalizada; if off, only in Recientes. Types, Excluir minificados, Personalizada and Recientes survive closing the tab and restarting Orca.
-- [ ] ⏳ The status line reads «Filtrado por: Python, HTML» while a filter is active; a checked type with no files in this workspace reads «Python (sin archivos aquí)».
+- [ ] ⏳ The old máscara migrates once: if it was on, its text appears in Personalizada (in Recientes when a selection was already stored); if off, only in Recientes. Types, Excluir minificados, Personalizada and Recientes survive closing the tab and restarting Orca.
+- [ ] ⏳ The status line reads «Filtrado por: Python, HTML» while a filter is active; a checked type with no files in this workspace reads «Python (sin archivos aquí)» (never in a workspace with more than 500 tipos de archivo, where `fileTypes` cuts its list).
+- [ ] ⏳ The selection is global: with search tabs open in two workspaces, check a type in one; the other shows it on getting the focus back (or at once if `orca.storage` reports the change) and on Ctrl+Shift+F.
+- [ ] ⏳ A filter that hides every coincidencia found leaves the list with «El filtro oculta las N coincidencias de esta búsqueda» and «Quitar filtro», which goes back to Todos los archivos and shows them.
+- [ ] ⏳ Checking or unchecking a type keeps collapsed files collapsed and the selected coincidencia selected while it is still shown.
+- [ ] ⏳ The types match their special files in any case: `dockerfile`, `Dockerfile.dev` (Dockerfile), `makefile` (Makefile), `.ENV`, `.EditorConfig` (Texto y config).
 
 ## Results tree and preview
-- [ ] ⏳ Status line under the field: «20 coincidencias en 6 archivos» (numbers in bold, «1000+»), a small spinner with «Buscando…», «Sin coincidencias», errors in red; Expandir todo / Contraer todo on the right (disabled without results).
+- [ ] ⏳ Status line under the field: «20 coincidencias en 6 archivos» (numbers in bold, «1000+»), a small spinner with «Buscando…», «Sin coincidencias», errors in red; Expandir todo / Contraer todo on the right (disabled without results; while «Buscando…» they stay on if the old rows are still shown).
 - [ ] ⏳ Coincidencias grouped by file like Orca's explorer: 24 px rows, chevron, icon in the tipo de archivo's colour (Python blue, HTML orange…, readable in light and dark), name, folder in grey and a count pill. More than 50 files: all collapsed but the first.
-- [ ] ⏳ The chevron turns and the file's rows slide in or out; new rows fade in staggered (at most 20); with «Reducir movimiento» in Windows nothing animates. Typing never waits on an animation.
-- [ ] ⏳ Keyboard: ↑/↓ walk file and coincidencia rows (also from the field); in the list → expands or goes to the first coincidencia, ← collapses or goes up to the file; Enter opens a coincidencia, or expands/collapses a file. Click selects, a click on the chevron toggles, double click opens (or toggles a file).
+- [ ] ⏳ The chevron turns and the file's rows slide in or out; new rows fade in staggered (at most 20); with «Reducir movimiento» in Windows nothing animates: no rows in or out, and the «Buscando…» spinner stands still. Typing never waits on an animation.
+- [ ] ⏳ Keyboard: ↑/↓ walk file and coincidencia rows (also from the field); in the list → expands or goes to the first coincidencia, ← collapses or goes up to the file; in the field → and ← do the same only with the cursor at the end (→) or the start (←) of the text and nothing selected, otherwise they move the cursor; Enter opens a coincidencia, or expands/collapses a file. Click selects, a click on the chevron toggles, double click opens (or toggles a file).
 - [ ] ⏳ Expandir todo / Contraer todo act on every file; collapsing hands the selection to the file row.
-- [ ] ⏳ Vista previa header: the file's icon, name, «carpeta · línea N» and «Abrir», which opens like Enter. Selecting a file row shows its first coincidencia. The Vista previa has the editor's background, darker or lighter than the list's surface.
+- [ ] ⏳ Vista previa header: the file's icon, name, «carpeta · línea N» and «Abrir», which opens like Enter and is never covered by Orca's floating button (bottom right). The hits of the coincidencia are highlighted inside its line, also after moving to another line or file, and Ctrl+click still works on that line. Selecting a file row shows its first coincidencia. The Vista previa has the editor's background, darker or lighter than the list's surface.
 
 ## Ctrl+click
 - [ ] ⏳ Ctrl + hover underlines template, static and Python symbols; Ctrl+click opens the target; several targets show a list; no target shows a notice.

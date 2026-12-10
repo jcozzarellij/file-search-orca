@@ -21,7 +21,15 @@ import {
   type PickerEntry
 } from '../src/shared/picker-menu.ts'
 import { isFilterActive, menuTypes, pickerButton, type TypeCounts, type TypeSelection, type WorkspaceTypes } from '../src/shared/type-filter.ts'
-import { loadTypePrefs, rememberCustom, saveTypeSelection, type TypePrefsStorage } from '../src/shared/type-prefs.ts'
+import {
+  CUSTOM_RECENTS_KEY,
+  loadTypePrefs,
+  rememberCustom,
+  saveTypeSelection,
+  TYPES_KEY,
+  type TypePrefs,
+  type TypePrefsStorage
+} from '../src/shared/type-prefs.ts'
 import { fileIcon, iconMarkup, iconSpan, type IconName } from './icons.ts'
 import { hideTooltip } from './tooltip.ts'
 
@@ -30,7 +38,23 @@ export type TypePicker = {
   setWorkspace: (types: WorkspaceTypes | null) => void
   /** The counts of the current Consulta (menuCounts), null without one. */
   setCounts: (counts: TypeCounts | null) => void
+  /** «Quitar filtro» of the empty list: as «Todos los archivos». */
+  clearFilter: () => void
+  /** Reads the stored selection again (changed from a tab in another workspace). */
+  reload: () => void
 }
+
+/** The entries that can be chosen (not labels nor separators). */
+type ActionKind = Exclude<PickerEntry['kind'], 'sep' | 'label'>
+type EntryOf<K extends ActionKind> = Extract<PickerEntry, { kind: K }>
+type EntryKind<K extends ActionKind> = {
+  /** Fills the entry's `.mi` row; `check` makes it a checkbox and returns its tick. */
+  render: (e: EntryOf<K>, mi: HTMLElement, check: (on: boolean) => HTMLElement) => void
+  activate: (e: EntryOf<K>) => void
+}
+type EntryKinds = { [K in ActionKind]: EntryKind<K> }
+
+const isAction = (e: PickerEntry): e is EntryOf<ActionKind> => isActionable(e)
 
 const MARGIN = 4
 const GAP = 4
@@ -55,7 +79,8 @@ export function typePicker(args: {
   /** Where the focus returns when the menu closes. */
   field: HTMLInputElement
   live: LiveSearch
-  storage: TypePrefsStorage
+  /** orca.storage: its onDidChange (if it reports changes from other tabs) reloads the selection. */
+  storage: TypePrefsStorage & { onDidChange?: (listener: (change: { key: string }) => void) => unknown }
 }): TypePicker {
   const { button, anchor, field, live, storage } = args
   let selection: TypeSelection = live.input().selection
@@ -97,11 +122,20 @@ export function typePicker(args: {
     button.setAttribute('aria-label', `Tipos de archivo: ${b.kind === 'all' ? 'todos' : b.tooltip}`)
   }
 
+  /** Changes made here; a reload started before one of them is stale. */
+  let edits = 0
+  /** Saves still writing to orca.storage: what it holds may be older than `selection`. */
+  let saving = 0
+
   /** A new selection: to the live search, to orca.storage, to the button and the menu. */
   const apply = (next: TypeSelection) => {
+    edits++
     selection = next
     live.set({ selection })
-    saveTypeSelection(storage, selection).catch(() => undefined)
+    saving++
+    saveTypeSelection(storage, selection)
+      .catch(() => undefined)
+      .finally(() => saving--)
     paintButton()
     renderMenu()
   }
@@ -117,13 +151,73 @@ export function typePicker(args: {
   customField.addEventListener('change', remember)
 
   // ---- the menu ----
+  /** How each kind of entry is drawn (on its `.mi` row) and what choosing it does. */
+  const kinds: EntryKinds = {
+    all: {
+      render: (e, mi, check) => mi.append(check(e.checked), span('ml', 'Todos los archivos'), span('mc', 'sin filtro')),
+      activate: () => {
+        customField.value = ''
+        apply(clearFilter(selection))
+      }
+    },
+    type: {
+      render: (e, mi, check) => {
+        const t = e.row.type
+        const exts = t.extensions.map((x) => `*.${x}`).join(', ')
+        mi.append(check(e.row.checked), fileIcon(t), span('ml', t.name), span('ext', t.known && t.extensions.length ? exts : ''))
+        if (e.row.count !== null) mi.append(span('mc', e.row.count))
+        mi.classList.toggle('dim', e.row.dimmed)
+        if (e.row.dimmed) mi.title = `Sin coincidencias de ${t.name} en esta búsqueda`
+      },
+      activate: (e) => apply(toggleType(selection, e.row.type.id))
+    },
+    more: {
+      render: (e, mi) => mi.append(icon('chevron-down', 13), span('ml', 'Más tipos…'), span('mc', `${e.hidden}`)),
+      activate: (e) => {
+        showAll = true
+        hotKey = entries[entries.indexOf(e) + 1]?.key ?? hotKey
+        renderMenu()
+      }
+    },
+    minified: {
+      render: (e, mi, check) => mi.append(check(e.checked), span('ml', 'Archivos minificados'), span('ext', e.glob)),
+      activate: () => apply(toggleMinified(selection))
+    },
+    recent: {
+      render: (e, mi) => {
+        mi.setAttribute('role', 'menuitemcheckbox')
+        mi.setAttribute('aria-checked', String(e.checked))
+        mi.append(icon(e.checked ? 'check' : 'history', 13), span('ml recent', e.text))
+        mi.title = e.text
+      },
+      activate: (e) => {
+        const next = pickRecent(selection, e.text)
+        customField.value = next.custom
+        apply(next)
+        if (next.custom) remember()
+      }
+    },
+    custom: {
+      render: (_e, mi) => {
+        mi.classList.add('custom')
+        mi.append(icon(null), span('ml', 'Personalizada…'), customField)
+      },
+      activate: () => customField.focus()
+    }
+  }
+  // TypeScript cannot tie kinds[e.kind] to e's own kind: the map's keys guarantee it.
+  const kindOf = (e: EntryOf<ActionKind>) => kinds[e.kind] as unknown as EntryKind<ActionKind>
+  const activate = (e: PickerEntry) => {
+    if (isAction(e)) kindOf(e).activate(e)
+  }
+
   const entryEl = (e: PickerEntry): HTMLElement => {
     if (e.kind === 'sep') {
       const sep = span('msep')
       sep.setAttribute('role', 'separator')
       return sep
     }
-    if (e.kind === 'label') return span('mlab', e.text)
+    if (!isAction(e)) return span('mlab', e.text)
     const mi = document.createElement('div')
     mi.className = 'mi'
     mi.dataset.key = e.key
@@ -133,39 +227,7 @@ export function typePicker(args: {
       mi.setAttribute('aria-checked', String(on))
       return icon(on ? 'check' : null)
     }
-    switch (e.kind) {
-      case 'all':
-        mi.append(check(e.checked), span('ml', 'Todos los archivos'), span('mc', 'sin filtro'))
-        break
-      case 'type': {
-        const t = e.row.type
-        const exts = t.extensions.map((x) => `*.${x}`).join(', ')
-        mi.append(check(e.row.checked), fileIcon(t), span('ml', t.name), span('ext', t.known && t.extensions.length ? exts : ''))
-        if (e.row.count !== null) mi.append(span('mc', e.row.count))
-        mi.classList.toggle('dim', e.row.dimmed)
-        mi.title = e.row.dimmed ? `Sin coincidencias de ${t.name} en esta búsqueda` : ''
-        if (!mi.title) mi.removeAttribute('title')
-        break
-      }
-      case 'more':
-        mi.append(icon('chevron-down', 13), span('ml', 'Más tipos…'), span('mc', `${e.hidden}`))
-        break
-      case 'minified':
-        mi.append(check(e.checked), span('ml', 'Archivos minificados'), span('ext', e.glob))
-        break
-      case 'recent': {
-        mi.setAttribute('role', 'menuitemcheckbox')
-        mi.setAttribute('aria-checked', String(e.checked))
-        const text = span('ml recent', e.text)
-        mi.append(icon(e.checked ? 'check' : 'history', 13), text)
-        mi.title = e.text
-        break
-      }
-      case 'custom':
-        mi.classList.add('custom')
-        mi.append(icon(null), span('ml', 'Personalizada…'), customField)
-        break
-    }
+    kindOf(e).render(e, mi, check)
     mi.addEventListener('mouseenter', () => setHot(e.key))
     mi.addEventListener('click', (ev) => {
       if (ev.target === customField) return
@@ -178,32 +240,6 @@ export function typePicker(args: {
     hotKey = key
     if (!menu) return
     for (const el of Array.from(menu.querySelectorAll<HTMLElement>('.mi'))) el.classList.toggle('hot', el.dataset.key === key)
-  }
-
-  function activate(e: PickerEntry): void {
-    switch (e.kind) {
-      case 'all':
-        customField.value = ''
-        return apply(clearFilter(selection))
-      case 'type':
-        return apply(toggleType(selection, e.row.type.id))
-      case 'more':
-        showAll = true
-        hotKey = entries[entries.indexOf(e) + 1]?.key ?? hotKey
-        return renderMenu()
-      case 'minified':
-        return apply(toggleMinified(selection))
-      case 'recent': {
-        const next = pickRecent(selection, e.text)
-        customField.value = next.custom
-        apply(next)
-        if (next.custom) remember()
-        return
-      }
-      case 'custom':
-        customField.focus()
-        return
-    }
   }
 
   function renderMenu(): void {
@@ -307,19 +343,33 @@ export function typePicker(args: {
   window.addEventListener('blur', () => close(false))
   window.addEventListener('resize', () => close(false))
 
-  paintButton()
-  // The stored selection (migrating the old máscara once), then search with it.
-  loadTypePrefs(storage).then(
-    (prefs) => {
+  /** The stored selection as it is now (the first time also migrates the old máscara), unless this tab changed it meanwhile. */
+  const reload = () => {
+    if (saving || menu) return
+    const before = edits
+    loadTypePrefs(storage).then((prefs: TypePrefs) => {
+      if (before !== edits || saving) return
       recents = prefs.recents
       const { types, excludeMinified, custom } = prefs
-      selection = { types, excludeMinified, custom }
-      live.set({ selection })
+      const next = { types, excludeMinified, custom }
+      if (JSON.stringify(next) !== JSON.stringify(selection)) {
+        selection = next
+        live.set({ selection })
+      }
       paintButton()
       renderMenu()
-    },
-    () => undefined
-  )
+    }, () => undefined)
+  }
+
+  paintButton()
+  // The stored selection, then search with it. It is global: a tab in another
+  // workspace may change it, so read it again when orca.storage says so, when
+  // the window gets the focus back and on each Ctrl+Shift+F (search.ts).
+  reload()
+  storage.onDidChange?.((change) => {
+    if (change.key === TYPES_KEY || change.key === CUSTOM_RECENTS_KEY) reload()
+  })
+  window.addEventListener('focus', reload)
 
   return {
     setWorkspace(types) {
@@ -329,6 +379,11 @@ export function typePicker(args: {
     setCounts(next) {
       counts = next
       renderMenu()
-    }
+    },
+    clearFilter() {
+      customField.value = ''
+      apply(clearFilter(selection))
+    },
+    reload
   }
 }
