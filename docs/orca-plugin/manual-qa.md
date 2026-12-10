@@ -8,7 +8,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 
 ## Open and close (#3)
 - [ ] ⏳ Approving the plugin lists "Runs "Buscar en archivos" instead of Orca's own sidebar.search.toggle".
-- [ ] ⏳ Ctrl+Shift+F opens the "Buscar en archivos" tab (`Buscar en archivos.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
+- [ ] ⏳ Ctrl+Shift+F opens the "Buscar en archivos" tab (`Buscar en archivos.orcasearch`) in under 2 s (with `editor.open`, well under 300 ms), from a terminal, a file editor and the tab itself; with the tab open in the background, Ctrl+Shift+F brings it to the front (`editor.open` activates it, as a click in the explorer does).
 - [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
 - [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
 - [ ] ⏳ After Ctrl+Shift+F the field shows the previous consulta selected, but the keys reach it only after a click in the tab: Orca focuses the tab, not the frame inside it, and a frame cannot take the keyboard focus by itself (`window.focus()` + `input.focus()` leave `document.hasFocus()` false; verified live).
@@ -16,7 +16,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ A workspace that still has the old `Buscar.orcasearch` next to it: the first Ctrl+Shift+F keeps its modes (Aa / ab / .*) in `Buscar en archivos.orcasearch` and the old file is gone.
 - [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
 - [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
-- [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
+- [ ] ⏳ When the command fails (e.g. temporarily make `editor.open` fail in a dev copy by passing a bad `workspaceId`), Ctrl+Shift+F opens Orca's own Search.
 - [ ] ⏳ The plugin's page in Orca switches the replacement off: Ctrl+Shift+F opens Orca's own Search again; switching it back on restores the tab.
 
 ## Literal search and list (#4)
