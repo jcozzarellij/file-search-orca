@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "file-search",
   "name": "File Search",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PyCharm-style Find in Files in an editor tab: ripgrep search, file masks, preview and Ctrl+click navigation.",
   "engines": { "orca": ">=1.4.291" },
   "execution": "trusted-worker",
