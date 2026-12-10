@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setOrcaCliRunner } from '../src/orca-cli.ts'
 import { searchFolder } from '../src/search.ts'
+import { effectiveMask } from '../src/shared/masks.ts'
 import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
 
 let restoreCli: (() => void) | null = null
@@ -147,4 +148,47 @@ test('the search document is never a coincidencia, in .git or in the hidden fold
       await worker.deactivate()
     }
   }
+})
+
+// Máscara de archivos: the tab sends effectiveMask(...) (globs when the checkbox is on, null when off).
+const MASK_FILES = {
+  'docencia/urls.py': 'path = "profesor"\n',
+  'docencia/views.py': 'class profesor: pass\n',
+  'docencia/listado.html': '<p>profesor</p>\n',
+  'static/app.js': 'var profesor = 1\n',
+  'static/app.min.js': 'var profesor=1\n',
+  'notas/leeme.md': 'profesor\n'
+}
+
+async function pathsFor(mask: { enabled: boolean; text: string }): Promise<string[]> {
+  const folder = makeFolder(MASK_FILES)
+  const res = await search(folder.dir, { query: 'profesor', mask: effectiveMask(mask) })
+  assert.equal(res.ok, true)
+  return res.matches.map((m: any) => m.path).sort()
+}
+
+test('a simple máscara limits the search by extension or by file name', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.py' }), ['docencia/urls.py', 'docencia/views.py'])
+  assert.deepEqual(await pathsFor({ enabled: true, text: 'urls.py' }), ['docencia/urls.py'])
+})
+
+test('several máscaras separated by commas add up', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.py, *.html' }), [
+    'docencia/listado.html',
+    'docencia/urls.py',
+    'docencia/views.py'
+  ])
+})
+
+test('a negated máscara leaves files out', async () => {
+  assert.deepEqual(await pathsFor({ enabled: true, text: '*.js, !*.min.js' }), ['static/app.js'])
+  assert.deepEqual(await pathsFor({ enabled: true, text: '!*.js, !*.md' }), [
+    'docencia/listado.html',
+    'docencia/urls.py',
+    'docencia/views.py'
+  ])
+})
+
+test('a disabled máscara searches every file', async () => {
+  assert.equal((await pathsFor({ enabled: false, text: '*.py' })).length, 6)
 })
