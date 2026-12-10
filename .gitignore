@@ -1,1 +1,30 @@
+# Dependencias
 node_modules/
+
+# Tipos generados por `orca plugin types` (también tienen su propio .gitignore)
+plugin/.orca/
+
+# Claude Code: worktrees de agentes y ajustes locales
+.claude/worktrees/
+.claude/settings.local.json
+
+# Documento de búsqueda del plugin cuando el workspace no tiene `.git/` como carpeta
+.file-search/
+
+# Logs y salidas temporales
+*.log
+npm-debug.log*
+coverage/
+*.tgz
+
+# Entorno y secretos
+.env
+.env.*
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
