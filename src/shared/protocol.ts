@@ -146,3 +146,25 @@ export const TARGETS_LIMIT = 50
 export const PREVIEW_MAX_LINES = 400
 /** Longest line kept in a preview, in UTF-16 code units. */
 export const PREVIEW_MAX_LINE_LENGTH = 1000
+
+/** One tipo de archivo of the workspace and how many files it has (see shared/file-types.ts for the ids). */
+export type FileTypeCount = {
+  /** Type id: `python`, `.vue`, `Dockerfile` (fileTypeById reads it back). */
+  id: string
+  files: number
+}
+
+/**
+ * fileTypes (no input): the workspace files by type, as `rg --files` lists
+ * them with the same rules as search. Files without type (`LICENSE`) count
+ * only in `files`.
+ */
+export type FileTypesResult = Result<{
+  /** Most files first; ties by type name. At most FILE_TYPES_LIMIT. */
+  types: FileTypeCount[]
+  /** Every file listed, with or without type. */
+  files: number
+}>
+
+/** Most types one fileTypes answer carries. */
+export const FILE_TYPES_LIMIT = 500
