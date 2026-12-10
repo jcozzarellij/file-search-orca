@@ -28,3 +28,6 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Maquetas del visual companion (brainstorming)
+.superpowers/
