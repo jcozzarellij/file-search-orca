@@ -1,9 +1,18 @@
 // Selection and keyboard of the results list: the selected coincidencia, arrows,
-// Enter (open), Esc (close the tab), click and double click. Pure: no DOM; the
+// Enter (open), Esc (close the tab), click and double click. Arrows and Enter
+// count in the consulta field and the list only; Esc anywhere. Pure: no DOM; the
 // frame feeds it key events and row indexes and reacts to its callbacks.
+
+/**
+ * Where a key was pressed: the consulta field, the list (or nothing focused),
+ * or another control (the máscara field, a button), where only Esc counts.
+ */
+export type KeyOrigin = 'field' | 'list' | 'other'
 
 export type SelectionKey = {
   key: string
+  /** Default 'list'. */
+  origin?: KeyOrigin
   ctrlKey?: boolean
   altKey?: boolean
   metaKey?: boolean
@@ -55,6 +64,7 @@ export function createSelection(handlers: SelectionHandlers): Selection {
     },
     handleKey(e) {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false
+      if (e.origin === 'other' && e.key !== 'Escape') return false
       switch (e.key) {
         case 'ArrowDown':
           if (count === 0) return false

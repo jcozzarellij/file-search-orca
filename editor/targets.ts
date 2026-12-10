@@ -1,5 +1,5 @@
 // Ctrl+click in the Vista previa: with Ctrl (or ⌘) held, the token under the
-// pointer (shared/tokens.ts: a quoted path or a Python identifier) is
+// pointer (shared/tokens.ts: a quoted path, or a Python identifier in a .py) is
 // underlined; a click asks the worker for its Destinos (resolveTarget) and
 // - one: opens it;
 // - several: shows a small list (path and line) to pick from;
@@ -10,7 +10,7 @@
 // Built from DOM nodes, never innerHTML with file content.
 import type { ResolveTargetResult, Target } from '../src/shared/protocol.ts'
 import { splitPath } from '../src/shared/paths.ts'
-import { tokenAt, type Token } from '../src/shared/tokens.ts'
+import { symbolsIn, tokenAt, type Token } from '../src/shared/tokens.ts'
 import { failureText, request } from './bridge.ts'
 import type { Preview } from './preview.ts'
 
@@ -29,11 +29,11 @@ function hoveredAt(preview: Preview, e: Pointer): Hovered | null {
   const row = (e.target as Element).closest('.pline')
   const node = row?.querySelector('.ptext')?.firstChild
   if (!(node instanceof Text)) return null
-  const token = tokenAt(node.data, pos.column)
+  const token = tokenAt(node.data, pos.column, { symbols: symbolsIn(pos.path) })
   return token ? { token, from: pos.path, node } : null
 }
 
-function withMod(e: { ctrlKey: boolean; metaKey: boolean }): boolean {
+function ctrlOrCmdHeld(e: { ctrlKey: boolean; metaKey: boolean }): boolean {
   return e.ctrlKey || e.metaKey
 }
 
@@ -73,7 +73,7 @@ export function ctrlClickTargets(preview: Preview, open: (target: Target) => voi
   }
 
   function refresh(e: Pointer & { ctrlKey: boolean; metaKey: boolean }): void {
-    const next = withMod(e) ? hoveredAt(preview, e) : null
+    const next = ctrlOrCmdHeld(e) ? hoveredAt(preview, e) : null
     if (next?.node === hovered?.node && next?.token.start === hovered?.token.start && next?.token.end === hovered?.token.end) return
     underline(next)
   }
@@ -199,7 +199,7 @@ export function ctrlClickTargets(preview: Preview, open: (target: Target) => voi
   lines.addEventListener(
     'mousedown',
     (e) => {
-      if (e.button === 0 && withMod(e) && hoveredAt(preview, e)) e.preventDefault()
+      if (e.button === 0 && ctrlOrCmdHeld(e) && hoveredAt(preview, e)) e.preventDefault()
     },
     true
   )
@@ -207,12 +207,12 @@ export function ctrlClickTargets(preview: Preview, open: (target: Target) => voi
   lines.addEventListener(
     'dblclick',
     (e) => {
-      if (withMod(e)) e.stopImmediatePropagation()
+      if (ctrlOrCmdHeld(e)) e.stopImmediatePropagation()
     },
     true
   )
   lines.addEventListener('click', (e) => {
-    if (e.button !== 0 || !withMod(e)) return
+    if (e.button !== 0 || !ctrlOrCmdHeld(e)) return
     const at = hoveredAt(preview, e)
     if (!at) return
     e.preventDefault()

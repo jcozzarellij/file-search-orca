@@ -16,7 +16,19 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
   font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
-.bar { display: flex; padding: 10px 14px 0; }
+.bar { position: relative; display: flex; padding: 10px 14px 0; }
+/* History of consultas (editor/header.ts): under the field, Alt+↓. */
+.history-menu { position: absolute; z-index: 10; top: 100%; left: 14px; right: 14px; margin-top: 2px; max-height: 240px; overflow: auto; padding: 3px;
+  background: var(--orca-popover, var(--orca-background, #1e1e1e)); color: var(--fg); border: 1px solid var(--line); border-radius: var(--orca-radius, 4px);
+  box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.history-item { padding: 3px 8px; border-radius: 3px; cursor: default; white-space: pre; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--font); font-size: var(--size); }
+.history-item:hover, .history-item.selected { background: var(--orca-accent, rgba(127,127,127,.2)); }
+/* Tooltips (editor/tooltip.ts). */
+.tip { position: fixed; z-index: 30; max-width: min(360px, calc(100vw - 8px)); padding: 3px 8px; border-radius: var(--orca-radius, 4px);
+  background: var(--fg); color: var(--orca-background, #1e1e1e); font: 11px/1.4 var(--orca-font-sans, system-ui, sans-serif);
+  pointer-events: none; opacity: 0; }
+.tip.in { opacity: 1; transition: opacity .12s; }
 #query { flex: 1; min-width: 0; padding: 5px 8px; color: var(--fg); background: var(--orca-input, transparent);
   border: 1px solid var(--line); border-radius: var(--orca-radius, 4px); outline: none;
   font-family: var(--font); font-size: var(--size); }

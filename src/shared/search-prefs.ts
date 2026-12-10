@@ -1,5 +1,5 @@
 // What the search tab remembers in orca.storage between searches and sessions:
-// the modes Cc, W and .* and the history of recent consultas. Pure over a
+// the modes Cc, W and .*, the history of recent consultas and the last consulta. Pure over a
 // minimal storage interface (orca.storage fits it), used by the tab.
 
 export type PrefsStorage = {
@@ -12,6 +12,7 @@ export type Prefs = Modes & { history: string[] }
 
 export const MODES_KEY = 'search.modes'
 export const HISTORY_KEY = 'search.history'
+export const LAST_QUERY_KEY = 'search.lastQuery'
 /** Most recent consultas kept. */
 export const HISTORY_LIMIT = 20
 
@@ -40,4 +41,14 @@ export async function rememberQuery(storage: PrefsStorage, query: string): Promi
   if (!query.trim()) return
   const rest = (await readHistory(storage)).filter((q) => q !== query)
   await storage.set(HISTORY_KEY, [query, ...rest].slice(0, HISTORY_LIMIT))
+}
+
+/** The consulta in the field, kept as typed (blank included) so a reopened tab starts with it. */
+export async function saveLastQuery(storage: PrefsStorage, query: string): Promise<void> {
+  await storage.set(LAST_QUERY_KEY, query)
+}
+
+export async function loadLastQuery(storage: PrefsStorage): Promise<string> {
+  const raw = await storage.get(LAST_QUERY_KEY)
+  return typeof raw === 'string' ? raw : ''
 }

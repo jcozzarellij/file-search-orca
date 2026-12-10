@@ -119,3 +119,10 @@ test('a symbol defined nowhere, or text that is not an identifier, gives no Dest
     assert.deepEqual(await symbol(folder.dir, text, 'docencia/urls.py'), { ok: true, targets: [] }, text)
   }
 })
+
+test('a symbol clicked in a file that is not .py gives no Destino', async () => {
+  const folder = django()
+  folder.write('templates/docencia/listado.html', '{{ ProfesorView }}\n')
+  const res = await symbol(folder.dir, 'ProfesorView', 'templates/docencia/listado.html')
+  assert.deepEqual(res, { ok: true, targets: [] })
+})

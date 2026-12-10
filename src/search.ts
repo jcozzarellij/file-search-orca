@@ -1,12 +1,12 @@
 // The `search` handler: runs ripgrep over the workspace and answers with its
-// coincidencias. Literal unless the .* mode is on, respecting .gitignore,
-// skipping binary files and always leaving out the search document's folder.
+// coincidencias. Literal unless the .* mode is on, hidden files included,
+// respecting .gitignore, skipping binary files and always leaving out `.git` and
+// the search document's folder (WORKSPACE_FILTERS).
 // The answer fits 1 MiB: long lines are trimmed around the hit, there are at
 // most `limit` coincidencias, and a byte budget stops earlier if needed.
 // Aborting `signal` (the tab sent a newer consulta) kills ripgrep.
 import type { HandlerContext } from './handlers.ts'
-import { NO_RIPGREP, runRipgrep } from './ripgrep.ts'
-import { GIT_DOCUMENT_FOLDER, HIDDEN_DOCUMENT_FOLDER } from './search-location.ts'
+import { WORKSPACE_FILTERS, byPathAndLine, ripgrepFailure, ripgrepPath, runRipgrep } from './ripgrep.ts'
 import { SEARCH_LIMIT } from './shared/protocol.ts'
 import type { Match, SearchInput, SearchResult } from './shared/protocol.ts'
 
@@ -37,7 +37,8 @@ function ripgrepArgs(input: Required<SearchInput>): string[] {
   if (input.wholeWord) args.push('--word-regexp')
   if (!input.regex) args.push('--fixed-strings')
   for (const glob of input.mask ?? []) args.push('--glob', glob.trim())
-  args.push('--glob', `!/${HIDDEN_DOCUMENT_FOLDER}/`, '--glob', `!/${GIT_DOCUMENT_FOLDER}/`)
+  // The filters last: with several matching globs the last one wins.
+  args.push(...WORKSPACE_FILTERS)
   args.push('--regexp', input.query, '--', '.')
   return args
 }
@@ -54,9 +55,8 @@ function bytesOf(data: RgData): Buffer {
   return data.bytes !== undefined ? Buffer.from(data.bytes, 'base64') : Buffer.from(data.text ?? '', 'utf8')
 }
 
-/** `./docencia\views.py` -> `docencia/views.py`. */
 function relativePath(data: RgData): string {
-  return bytesOf(data).toString('utf8').replace(/\\/g, '/').replace(/^\.\//, '')
+  return ripgrepPath(bytesOf(data).toString('utf8'))
 }
 
 /**
@@ -101,12 +101,6 @@ function toMatch(data: RgMatch): Match {
   }
 }
 
-/** First lines of ripgrep's error output, as one readable message. */
-function errorText(stderr: string, code: number): string {
-  const lines = stderr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-  if (code === -1 && stderr === NO_RIPGREP) return NO_RIPGREP
-  return lines.length ? `ripgrep: ${lines.slice(0, 6).join(' ')}` : `ripgrep terminó con el código ${code}.`
-}
 
 /** The message for a regex ripgrep could not parse: its reason (`unclosed group`) without the pattern dump. */
 function invalidRegexText(query: string, stderr: string): string {
@@ -165,13 +159,13 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
       if (input.regex && /regex parse error|error parsing/i.test(res.stderr)) {
         return { ok: false, error: invalidRegexText(input.query, res.stderr) }
       }
-      return { ok: false, error: errorText(res.stderr, res.code) }
+      return { ok: false, error: ripgrepFailure(res) }
     }
   } finally {
     signal.removeEventListener('abort', onAbort)
   }
 
-  matches.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line))
+  matches.sort(byPathAndLine)
   const files = new Set(matches.map((m) => m.path)).size
   return { ok: true, matches, files, total: matches.length, truncated }
 }

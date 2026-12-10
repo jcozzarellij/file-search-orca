@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { HISTORY_LIMIT, loadPrefs, rememberQuery, saveModes, type PrefsStorage } from './search-prefs.ts'
+import { HISTORY_LIMIT, loadLastQuery, loadPrefs, rememberQuery, saveLastQuery, saveModes, type PrefsStorage } from './search-prefs.ts'
 
 /** In-memory stand-in for orca.storage; a "restart" is a new reader over the same data. */
 function memoryStorage(data: Record<string, unknown> = {}): PrefsStorage & { data: Record<string, unknown> } {
@@ -44,4 +44,13 @@ test('the history is cut to its limit, dropping the oldest', async () => {
 test('garbage in storage is ignored', async () => {
   const prefs = await loadPrefs(memoryStorage({ 'search.modes': 'x', 'search.history': [1, 'ok', null] }))
   assert.deepEqual(prefs, { caseSensitive: false, wholeWord: false, regex: false, history: ['ok'] })
+})
+
+test('the last consulta survives a restart, and is empty when none was typed', async () => {
+  const storage = memoryStorage()
+  assert.equal(await loadLastQuery(storage), '')
+  await saveLastQuery(storage, 'profesor/')
+  await saveLastQuery(storage, 'año ñandú')
+  assert.equal(await loadLastQuery(memoryStorage(storage.data)), 'año ñandú')
+  assert.equal(await loadLastQuery(memoryStorage({ 'search.lastQuery': 7 })), '')
 })

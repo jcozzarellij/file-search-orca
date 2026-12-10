@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { tokenAt } from './tokens.ts'
+import { symbolsIn, tokenAt } from './tokens.ts'
 
 /** The column (1-based) of the first `needle` in `line`, plus `inside` characters. */
 function col(line: string, needle: string, inside = 0): number {
@@ -64,4 +64,31 @@ test('the cursor outside any token, on a keyword or on a number gives null', () 
   assert.equal(tokenAt(line, 0), null)
   assert.equal(tokenAt(line, line.length + 5), null)
   assert.equal(tokenAt('', 1), null)
+})
+
+test('a quoted path with spaces is a path token, but words between two strings are not', () => {
+  const line = `    return render(request, 'mis docs/año 1/listado final.html', ctx)`
+  for (const needle of ['mis', 'año', 'final']) {
+    assert.deepEqual(tokenAt(line, col(line, needle, 1)), {
+      kind: 'path',
+      text: 'mis docs/año 1/listado final.html',
+      start: line.indexOf('mis'),
+      end: line.indexOf('mis') + 'mis docs/año 1/listado final.html'.length
+    }, needle)
+  }
+  const between = `x = 'a.html' + obj.html + 'b.html'`
+  assert.deepEqual(tokenAt(between, col(between, 'obj', 1))?.kind, 'symbol')
+})
+test('outside a Python file only paths count: an identifier is no token', () => {
+  const line = `{% include 'base.html' %} {{ ProfesorView }}`
+  assert.equal(tokenAt(line, col(line, 'ProfesorView', 2), { symbols: false }), null)
+  assert.equal(tokenAt(line, col(line, 'base', 1), { symbols: false })?.kind, 'path')
+  assert.equal(tokenAt(line, col(line, 'ProfesorView', 2))?.kind, 'symbol')
+})
+
+test('Python symbols count only in the Vista previa of a .py file', () => {
+  assert.equal(symbolsIn('docencia/views.py'), true)
+  assert.equal(symbolsIn('docencia/VIEWS.PY'), true)
+  assert.equal(symbolsIn('templates/listado.html'), false)
+  assert.equal(symbolsIn('static/app.js'), false)
 })

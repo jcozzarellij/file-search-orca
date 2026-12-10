@@ -1,40 +1,27 @@
 // `preview`: the lines of a file around a coincidencia, for the Vista previa.
 // The path is relative to the workspace root; anything that leaves it is refused.
 import { readFile, stat } from 'node:fs/promises'
-import { realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import type { HandlerContext } from './handlers.ts'
+import { insideRoot, realRoot } from './root-paths.ts'
 import { PREVIEW_MAX_LINES, PREVIEW_MAX_LINE_LENGTH, type PreviewInput, type PreviewResult } from './shared/protocol.ts'
 
 /** Larger files are not previewed. */
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 
-function real(path: string): string {
-  try {
-    return realpathSync.native(path)
-  } catch {
-    return path
-  }
-}
-
-function insideRoot(root: string, path: string): boolean {
-  if (!path || isAbsolute(path) || /^[a-zA-Z]:/.test(path)) return false
-  const rel = relative(root, resolve(root, path))
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
-}
 
 function whole(n: unknown, fallback: number): number {
   return Number.isInteger(n) && (n as number) >= 0 ? (n as number) : fallback
 }
 
 export async function previewHandler(input: PreviewInput, ctx: HandlerContext): Promise<PreviewResult> {
-  const root = real((await ctx.workspace()).path)
+  const root = realRoot((await ctx.workspace()).path)
   if (typeof input.path !== 'string' || !insideRoot(root, input.path)) {
     return { ok: false, error: 'La ruta está fuera del workspace' }
   }
   const file = resolve(root, input.path)
   // A symlink inside the workspace must not lead out of it.
-  if (!insideRoot(root, relative(root, real(file)))) return { ok: false, error: 'La ruta está fuera del workspace' }
+  if (!insideRoot(root, relative(root, realRoot(file)))) return { ok: false, error: 'La ruta está fuera del workspace' }
 
   let buffer: Buffer
   try {

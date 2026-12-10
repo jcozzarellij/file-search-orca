@@ -67,3 +67,12 @@ test('Esc closes the tab, and keys with modifiers or other keys are not handled'
   assert.equal(sel.current(), 0)
   assert.deepEqual(events, ['select:0', 'close'])
 })
+
+test('in another control (the máscara field) Enter and arrows are not handled; Esc still closes', () => {
+  const { sel, events } = setup()
+  sel.setCount(3)
+  for (const k of ['Enter', 'ArrowDown', 'ArrowUp']) assert.equal(sel.handleKey({ key: k, origin: 'other' }), false, k)
+  assert.equal(sel.handleKey({ key: 'Escape', origin: 'other' }), true)
+  assert.equal(sel.handleKey({ key: 'Enter', origin: 'field' }), true)
+  assert.deepEqual(events, ['select:0', 'close', 'open:0'])
+})

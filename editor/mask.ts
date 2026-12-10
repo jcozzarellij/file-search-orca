@@ -120,13 +120,20 @@ export function maskZone(host: HTMLElement, live: LiveSearch): MaskZone {
   field.addEventListener('change', remember)
   field.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') remember()
-    // Esc closes an open menu, not the tab.
-    if (e.key === 'Escape' && !menu.hidden) {
+  })
+  // Esc with the menu open closes only the menu, wherever the focus is (the
+  // field, the chevron, or nowhere when the field is disabled). Capture: before
+  // the tab's Esc, which closes the tab.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || menu.hidden) return
       e.preventDefault()
       e.stopPropagation()
       closeMenu()
-    }
-  })
+    },
+    true
+  )
   toggle.addEventListener('mousedown', (e) => e.preventDefault())
   toggle.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu()))
   document.addEventListener('mousedown', (e) => {
