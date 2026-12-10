@@ -14,7 +14,8 @@ import { ignoredSearchDocumentFolder } from './search-location.ts'
 import { initialSearchDocument, readSearchDocument } from './shared/search-document.ts'
 
 export const OPEN_SEARCH_COMMAND = 'file-search.open'
-export const SEARCH_DOCUMENT_NAME = 'Buscar.orcasearch'
+/** The tab shows this name (Orca names a custom editor's tab after its file). */
+export const SEARCH_DOCUMENT_NAME = 'Buscar en archivos.orcasearch'
 
 
 function summary(res: { code: number; stdout: string; stderr: string }): string {
@@ -22,8 +23,8 @@ function summary(res: { code: number; stdout: string; stderr: string }): string 
 }
 
 /**
- * Writes the search document of the workspace (keeping the previous modes and
- * mask; the consulta only when text was selected) and returns its path relative
+ * Writes the search document of the workspace (keeping the previous modes;
+ * the consulta only when text was selected) and returns its path relative
  * to the workspace root.
  */
 export function writeSearchDocument(root: string, query?: string): string {

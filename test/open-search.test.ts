@@ -36,7 +36,7 @@ test('in a main checkout the search document goes inside .git and the CLI opens 
   const { worker } = await mountOn(repo.dir)
   try {
     await worker.command(COMMAND)
-    const rel = '.git/file-search/Buscar.orcasearch'
+    const rel = '.git/file-search/Buscar en archivos.orcasearch'
     assert.equal(readDoc(repo.dir, rel).query, '')
     assert.deepEqual(calls, [['file', 'open', rel, '--worktree', `path:${repo.dir}`, '--focus', '--json']])
     assert.equal(repo.git('status', '--porcelain'), '')
@@ -54,8 +54,8 @@ test('in a linked worktree the document goes in a hidden folder that git status 
   try {
     await worker.command(COMMAND)
     await worker.command(COMMAND)
-    const rel = '.file-search/Buscar.orcasearch'
-    assert.ok(existsSync(join(wt.dir, '.file-search', 'Buscar.orcasearch')))
+    const rel = '.file-search/Buscar en archivos.orcasearch'
+    assert.ok(existsSync(join(wt.dir, '.file-search', 'Buscar en archivos.orcasearch')))
     assert.equal(calls[0][2], rel)
     assert.equal(calls[0][4], `path:${wt.dir}`)
     assert.equal(wt.git('status', '--porcelain', '--untracked-files=all'), '')
@@ -84,7 +84,7 @@ test('the selected text becomes the consulta; without it the document carries no
   const repo = makeRepo()
   fakeCli()
   const { worker } = await mountOn(repo.dir)
-  const rel = '.git/file-search/Buscar.orcasearch'
+  const rel = '.git/file-search/Buscar en archivos.orcasearch'
   try {
     await worker.command(COMMAND, { query: 'profesor/ listado' })
     const first = readDoc(repo.dir, rel)
@@ -115,8 +115,8 @@ test('in a folder that is not a git repo the document goes in a hidden folder of
   const { worker } = await mountOn(folder.dir)
   try {
     await worker.command(COMMAND)
-    assert.equal(readDoc(folder.dir, '.file-search/Buscar.orcasearch').version, 1)
-    assert.deepEqual(calls, [['file', 'open', '.file-search/Buscar.orcasearch', '--worktree', `path:${folder.dir}`, '--focus', '--json']])
+    assert.equal(readDoc(folder.dir, '.file-search/Buscar en archivos.orcasearch').version, 1)
+    assert.deepEqual(calls, [['file', 'open', '.file-search/Buscar en archivos.orcasearch', '--worktree', `path:${folder.dir}`, '--focus', '--json']])
   } finally {
     await worker.deactivate()
   }
