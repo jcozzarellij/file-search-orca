@@ -14,6 +14,10 @@ export type ResultsList = {
   matches: () => readonly Match[]
   /** The list container (rows are its children, with `data-index`). */
   element: HTMLElement
+  /** Marks a row as selected (-1 = none) and scrolls it into view. */
+  select: (index: number) => void
+  /** The row index under a click target, or -1. */
+  indexAt: (target: EventTarget | null) => number
 }
 
 function rowFor(match: Match, index: number): HTMLDivElement {
@@ -59,6 +63,16 @@ export function resultsList(status: HTMLElement, list: HTMLElement): ResultsList
   return {
     element: list,
     matches: () => drawn,
+    select(index) {
+      list.querySelector('.row.selected')?.classList.remove('selected')
+      const row = index < 0 ? null : (list.children[index] as HTMLElement | undefined)
+      row?.classList.add('selected')
+      row?.scrollIntoView({ block: 'nearest' })
+    },
+    indexAt(target) {
+      const row = target instanceof Element ? target.closest<HTMLElement>('.row') : null
+      return row?.dataset.index === undefined ? -1 : Number(row.dataset.index)
+    },
     show(state) {
       status.textContent = statusText(state)
       status.classList.toggle('err', state.kind === 'done' && !state.result.ok)
