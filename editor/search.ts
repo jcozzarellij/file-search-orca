@@ -5,8 +5,9 @@
 // - results-list.ts: the status line and the list of coincidencias;
 // - src/shared/live-search.ts: search while typing, cancelling the previous one.
 // Built from DOM nodes, never innerHTML with file or search content.
-import type { CloseSearchResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
+import type { CloseSearchResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch } from '../src/shared/live-search.ts'
+import { createSelection } from '../src/shared/selection.ts'
 import { readSearchDocument } from '../src/shared/search-document.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
@@ -37,7 +38,11 @@ const live = createLiveSearch({
     request<SearchResult>('search', input, { signal, timeoutMs: 60_000 }).catch((err) => {
       throw new Error(failureText(err))
     }),
-  onState: (state) => list.show(state)
+  onState: (state) => {
+    list.show(state)
+    // New rows (or none) select the first one; while searching the old rows stay.
+    if (state.kind !== 'searching') selection.setCount(list.matches().length)
+  }
 })
 const field = queryField(queryInput, live)
 
@@ -60,17 +65,32 @@ orca.document?.onDidChange((doc) => {
   field.focus()
 })
 
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
-  e.preventDefault()
-  live.dispose()
-  request<CloseSearchResult>('closeSearch').then(
-    (res) => {
+function showFailure(err: unknown): void {
+  list.show({ kind: 'done', result: { ok: false, error: failureText(err) } })
+}
+
+// Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
+const selection = createSelection({
+  onChange: (index) => list.select(index),
+  onOpen: (index) => {
+    const m = list.matches()[index]
+    if (!m) return
+    request<OpenResult>('open', { path: m.path, line: m.line, column: m.column }).then((res) => {
       if (!res.ok) list.show({ kind: 'done', result: res })
-    },
-    (err) => list.show({ kind: 'done', result: { ok: false, error: failureText(err) } })
-  )
+    }, showFailure)
+  },
+  onClose: () => {
+    live.dispose()
+    request<CloseSearchResult>('closeSearch').then((res) => {
+      if (!res.ok) list.show({ kind: 'done', result: res })
+    }, showFailure)
+  }
 })
+document.addEventListener('keydown', (e) => {
+  if (selection.handleKey(e)) e.preventDefault()
+})
+list.element.addEventListener('click', (e) => selection.click(list.indexAt(e.target)))
+list.element.addEventListener('dblclick', (e) => selection.doubleClick(list.indexAt(e.target)))
 
 // The workspace name in the empty field; a workspace that cannot be searched shows why.
 request<PingResult>('ping').then(

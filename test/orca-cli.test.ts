@@ -33,6 +33,23 @@ test('a runner set by a test is what handlers get, and restoring puts the previo
   }
 })
 
+test('the real runner passes the open arguments (path with spaces, line, column) to a stand-in CLI', async () => {
+  if (process.platform !== 'win32') return
+  const dir = tempDir('cli-open')
+  mkdirSync(dir, { recursive: true })
+  const cli = join(dir, 'orca.cmd')
+  writeFileSync(cli, '@echo off\r\necho args:%*\r\n')
+
+  const res = await orcaCliRunner(cli)(
+    'orca',
+    ['file', 'open', 'docencia/vistas año/views.py', '--line', '12', '--column', '34', '--worktree', 'path:C:\\a b'],
+    {}
+  )
+
+  assert.equal(res.code, 0, res.stderr)
+  assert.match(res.stdout, /args:file open "?docencia\/vistas a.o\/views\.py"? --line 12 --column 34 --worktree "?path:C:\\a b"?/)
+})
+
 test('the real runner starts a .cmd CLI through cmd.exe and returns its output', async () => {
   if (process.platform !== 'win32') return
   const dir = tempDir('cli')
