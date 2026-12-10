@@ -7,7 +7,7 @@
 // Rows are keyed by `data-key` and kept between redraws: a click never
 // rebuilds the row a following dblclick lands on (CODING_STANDARDS.md). Rows
 // that appear animate in (shared/row-motion.ts); a collapsing file's rows
-// animate out. Built from DOM nodes, never innerHTML with file or search text.
+// animate out. Neither with reduced motion. Built from DOM nodes, never innerHTML with file or search text.
 import { fileLook } from '../src/shared/file-types.ts'
 import { splitPath } from '../src/shared/paths.ts'
 import { rowSegments } from '../src/shared/results.ts'
@@ -25,6 +25,8 @@ export type TreeView = {
 }
 
 const LEAVE_MS = 110
+/** With reduced motion the rows of a collapsing file go at once (search.html stops the animations). */
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 function span(cls: string, text: string): HTMLSpanElement {
   const s = document.createElement('span')
@@ -141,7 +143,7 @@ export function treeView(list: HTMLElement, tree: ResultsTree): TreeView {
 
       // A collapsing file: its rows fade out where they were (only a few, as many as animate in).
       const leaving = old.filter((el) => !el.classList.contains('leave') && el.dataset.key && !next.has(el.dataset.key))
-      if (!replacing && leaving.length && leaving.length <= ANIMATED_ROWS) {
+      if (!replacing && leaving.length && leaving.length <= ANIMATED_ROWS && !reducedMotion.matches) {
         let anchor: HTMLElement | null = null
         for (const el of old) {
           if (el.dataset.key && next.has(el.dataset.key)) anchor = el

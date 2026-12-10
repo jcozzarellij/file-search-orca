@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import type { Match } from './protocol.ts'
-import { headerText, rowSegments } from './results.ts'
+import { headerText, lineHitRanges, rowSegments } from './results.ts'
 
 const match = (over: Partial<Match> = {}): Match => ({
   path: 'docencia/views.py',
@@ -42,4 +42,11 @@ test('the indentation of a row is dropped, keeping the hit in place', () => {
     { text: 'return ', hit: false },
     { text: 'x', hit: true }
   ])
+})
+
+test('the hits of a coincidencia in its full line, for the Vista previa', () => {
+  assert.deepEqual(lineHitRanges({ path: 'a.py', line: 1, column: 5, text: '    foo = foo', ranges: [[4, 7], [10, 13]] }), [[4, 7], [10, 13]])
+  // A long line trimmed around the hit: `…` plus 20 characters stand for the first 100.
+  assert.deepEqual(lineHitRanges({ path: 'a.py', line: 1, column: 101, text: '…' + 'x'.repeat(20) + 'foo', ranges: [[21, 24]] }), [[100, 103]])
+  assert.deepEqual(lineHitRanges({ path: 'a.py', line: 1, column: 1, text: '', ranges: [] }), [])
 })
