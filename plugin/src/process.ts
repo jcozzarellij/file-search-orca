@@ -4,7 +4,13 @@
 // cannot start (ENOENT/EINVAL), so processExecutor falls back to cmd.exe.
 import { execFile, spawn } from 'node:child_process'
 
-export type ProcessResult = { code: number; stdout: string; stderr: string }
+export type ProcessResult = {
+  code: number
+  stdout: string
+  stderr: string
+  /** Only with `{ viaShell: false }`: the program does not exist (or cannot be started). */
+  notFound?: boolean
+}
 
 /** Environment of every child process: the worker's own, and nothing ever prompts for a credential. */
 export function childEnv(): NodeJS.ProcessEnv {
@@ -97,9 +103,15 @@ function spawnOnce(spec: SpawnSpec, run: ProcessRun): Promise<ProcessResult & { 
  * (orca.cmd), which needs cmd.exe: used when the direct spawn finds no .exe or
  * refuses a .cmd. A real `.exe` (ripgrep) never takes that path.
  */
-export function processExecutor(command: string, prefixArgs: string[] = []): ProcessExecutor {
+export function processExecutor(
+  command: string,
+  prefixArgs: string[] = [],
+  options: { viaShell?: boolean } = {}
+): ProcessExecutor {
   return async (run) => {
     const direct = await spawnOnce({ file: command, args: [...prefixArgs, ...run.args] }, run)
+    // No cmd.exe fallback: cmd.exe would answer "not recognized" with an ordinary exit code.
+    if (options.viaShell === false) return direct
     if (!direct.notFound || process.platform !== 'win32') {
       const { notFound: _n, ...res } = direct
       return res
