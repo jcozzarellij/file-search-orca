@@ -59,10 +59,11 @@ test('an old máscara that was off only joins the recents and filters nothing', 
   assert.deepEqual(prefs.recents, ['*.md', '*.html'])
 })
 
-test('the migration runs once: the new keys win over stray old ones', async () => {
+test('the migration runs once: the new keys win over stray old ones, whose text is kept in the recents', async () => {
   const storage = memoryStorage({ 'search.types': { types: ['html'], excludeMinified: true, custom: '' }, mask: { enabled: true, text: '*.py' } })
   const prefs = await loadTypePrefs(storage)
   assert.deepEqual(prefs.types, ['html'])
   assert.equal(prefs.custom, '')
+  assert.deepEqual(prefs.recents, ['*.py'])
   assert.equal('mask' in storage.data, false)
 })
