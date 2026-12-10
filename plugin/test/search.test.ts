@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { BUNDLED_RIPGREP, setBundledRipgrep } from '../src/ripgrep.ts'
 import { setOrcaCliRunner } from '../src/orca-cli.ts'
 import { searchFolder } from '../src/search.ts'
-import { effectiveMask } from '../src/shared/masks.ts'
+import { parseMask } from '../src/shared/masks.ts'
+import { baseMask, exactMask } from '../src/shared/type-filter.ts'
 import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
 
 let restoreCli: (() => void) | null = null
@@ -256,7 +257,7 @@ test('a failing search (invalid regex) does not stop the next one', async () => 
   }
 })
 
-// Máscara de archivos: the tab sends effectiveMask(...) (globs when the checkbox is on, null when off).
+// Globs passed to ripgrep (`mask`): the tab sends baseMask(...) or exactMask(...) from type-filter.ts.
 const MASK_FILES = {
   'docencia/urls.py': 'path = "profesor"\n',
   'docencia/views.py': 'class profesor: pass\n',
@@ -268,7 +269,7 @@ const MASK_FILES = {
 
 async function pathsFor(mask: { enabled: boolean; text: string }): Promise<string[]> {
   const folder = makeFolder(MASK_FILES)
-  const res = await search(folder.dir, { query: 'profesor', mask: effectiveMask(mask) })
+  const res = await search(folder.dir, { query: 'profesor', mask: mask.enabled ? parseMask(mask.text) : null })
   assert.equal(res.ok, true)
   return res.matches.map((m: any) => m.path).sort()
 }
@@ -297,4 +298,30 @@ test('a negated máscara leaves files out', async () => {
 
 test('a disabled máscara searches every file', async () => {
   assert.equal((await pathsFor({ enabled: false, text: '*.py' })).length, 6)
+})
+
+test('the exact search of the selector de tipos: types in any case, .env files, Dockerfile, and negatives still win', async () => {
+  const folder = makeFolder({
+    ...MASK_FILES,
+    'docencia/Modelos.PY': 'profesor\n',
+    '.env.example': 'PROFESOR=1\n',
+    'deploy/Dockerfile': '# profesor\n',
+    'tests/test_urls.py': 'profesor\n'
+  })
+  const paths = async (mask: string[] | null) => {
+    const res = await search(folder.dir, { query: 'profesor', mask })
+    assert.equal(res.ok, true)
+    return res.matches.map((m: any) => m.path).sort()
+  }
+  const sel = { excludeMinified: true, custom: '!tests/*' }
+  assert.deepEqual(await paths(exactMask({ ...sel, types: ['python', 'Dockerfile'] })), [
+    'deploy/Dockerfile',
+    'docencia/Modelos.PY',
+    'docencia/urls.py',
+    'docencia/views.py'
+  ])
+  assert.deepEqual(await paths(exactMask({ ...sel, types: ['text', 'javascript'] })), ['.env.example', 'static/app.js'])
+  // The base search: only the negatives.
+  assert.equal((await paths(baseMask({ ...sel, types: ['python'] }))).includes('static/app.min.js'), false)
+  assert.equal((await paths(baseMask({ ...sel, types: ['python'] }))).includes('tests/test_urls.py'), false)
 })

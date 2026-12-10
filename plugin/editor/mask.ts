@@ -4,7 +4,11 @@
 // and the recents live in orca.storage, so they survive between sessions.
 // Each change calls `live.set({ mask })`. Built from DOM nodes only.
 import type { LiveSearch } from '../src/shared/live-search.ts'
-import { dropdownMasks, effectiveMask, rememberMask } from '../src/shared/masks.ts'
+import { parseMask, rememberMask } from '../src/shared/masks.ts'
+
+// Left over until the selector de tipos replaces this zone (see type-filter.ts).
+const effectiveMask = (m: { enabled: boolean; text: string }) => (m.enabled ? parseMask(m.text) : null)
+const dropdownMasks = (recents: readonly string[]) => [...recents]
 import { iconMarkup } from './icons.ts'
 
 const MASK_KEY = 'mask'
