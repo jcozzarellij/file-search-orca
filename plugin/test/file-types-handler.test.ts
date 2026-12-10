@@ -17,6 +17,20 @@ async function fileTypes(dir: string): Promise<any> {
   }
 }
 
+test('a second fileTypes within seconds answers from the worker cache, without listing the files again', async () => {
+  const folder = makeFolder({ 'a.py': '', 'b.py': '' })
+  const { worker } = await mountOn(folder.dir)
+  try {
+    const first: any = await worker.request('fileTypes')
+    folder.write('c.py', '')
+    const second: any = await worker.request('fileTypes')
+    assert.deepEqual(first.types, [{ id: 'python', files: 2 }])
+    assert.deepEqual(second, first)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
 test('fileTypes counts the workspace files by type, most files first', async () => {
   const folder = makeFolder({
     'docencia/views.py': '',
