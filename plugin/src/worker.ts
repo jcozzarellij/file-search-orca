@@ -1,4 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
+import { fileTypesHandler } from './file-types.ts'
 import { registerHandlers } from './handlers.ts'
 import { registerOpenSearch } from './open-search.ts'
 import { openHandler } from './open.ts'
@@ -19,7 +20,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     // The lines of a file around a coincidencia (Vista previa).
     preview: previewHandler,
     // The Destinos of a path or symbol under Ctrl+click in the Vista previa.
-    resolveTarget: resolveTargetHandler
+    resolveTarget: resolveTargetHandler,
+    // The workspace files counted by tipo de archivo (selector de tipos).
+    fileTypes: fileTypesHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)
