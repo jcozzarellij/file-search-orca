@@ -2,6 +2,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { registerHandlers } from './handlers.ts'
 import { closeSearchHandler, registerOpenSearch } from './open-search.ts'
 import { openHandler } from './open.ts'
+import { previewHandler } from './preview.ts'
 import { searchHandler } from './search.ts'
 import type { PingResult } from './shared/protocol.ts'
 
@@ -14,7 +15,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     // The consulta -> coincidencias, with ripgrep.
     search: searchHandler,
     // A coincidencia opened in an Orca tab at its line and column.
-    open: openHandler
+    open: openHandler,
+    // The lines of a file around a coincidencia (Vista previa).
+    preview: previewHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)

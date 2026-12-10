@@ -14,6 +14,7 @@ import { failureText, request } from './bridge.ts'
 import { modesAndHistory, queryField } from './header.ts'
 import { paintStaticIcons } from './icons.ts'
 import { maskZone } from './mask.ts'
+import { previewZone } from './preview.ts'
 import { resultsList } from './results-list.ts'
 import './tooltip.ts'
 
@@ -33,6 +34,8 @@ function applyTypography(t: Typography): void {
   root.setProperty('--ligatures', t.fontLigatures ? 'normal' : 'none')
 }
 
+const preview = previewZone(document.getElementById('preview') as HTMLDivElement, (pos) => openAt(pos.path, pos.line, pos.column))
+
 const live = createLiveSearch({
   delayMs: SEARCH_DELAY_MS,
   run: (input, signal) =>
@@ -42,7 +45,11 @@ const live = createLiveSearch({
   onState: (state) => {
     list.show(state)
     // New rows (or none) select the first one; while searching the old rows stay.
-    if (state.kind !== 'searching') selection.setCount(list.matches().length)
+    if (state.kind !== 'searching') {
+      selection.setCount(list.matches().length)
+      // setCount only notifies when the selection changes: keep the preview in step with the new rows.
+      preview.show(list.matches()[selection.current()] ?? null)
+    }
   }
 })
 const field = queryField(queryInput, live)
@@ -74,15 +81,21 @@ function showFailure(err: unknown): void {
   list.show({ kind: 'done', result: { ok: false, error: failureText(err) } })
 }
 
+function openAt(path: string, line: number, column: number): void {
+  request<OpenResult>('open', { path, line, column }).then((res) => {
+    if (!res.ok) list.show({ kind: 'done', result: res })
+  }, showFailure)
+}
+
 // Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
 const selection = createSelection({
-  onChange: (index) => list.select(index),
+  onChange: (index) => {
+    list.select(index)
+    preview.show(list.matches()[index] ?? null)
+  },
   onOpen: (index) => {
     const m = list.matches()[index]
-    if (!m) return
-    request<OpenResult>('open', { path: m.path, line: m.line, column: m.column }).then((res) => {
-      if (!res.ok) list.show({ kind: 'done', result: res })
-    }, showFailure)
+    if (m) openAt(m.path, m.line, m.column)
   },
   onClose: () => {
     live.dispose()

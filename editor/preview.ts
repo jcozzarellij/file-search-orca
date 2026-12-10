@@ -1,0 +1,187 @@
+// The Vista previa zone: the file of the selected coincidencia under the list,
+// with line numbers, its line highlighted and centred, and more lines loaded
+// while scrolling (window logic in src/shared/preview-window.ts). Double click
+// on a line opens the file there.
+//
+// For Ctrl+click (#10): every line is `div.pline[data-line]` holding
+// `span.pnum` (the number) and `span.ptext` with ONE text node of the line's
+// full text, so `positionAt` maps a mouse event to (line, column) with the
+// column 1-based in UTF-16 units, as Match.column. Lines are only added at
+// either end, never rebuilt, so underlines drawn on them survive scrolling.
+// Built from DOM nodes, never innerHTML with file content.
+import type { Match, PreviewInput, PreviewResult } from '../src/shared/protocol.ts'
+import { splitPath } from '../src/shared/paths.ts'
+import {
+  edgeReached,
+  initialRequest,
+  mergeChunk,
+  moreRequest,
+  windowOf,
+  type Direction,
+  type PreviewWindow
+} from '../src/shared/preview-window.ts'
+import { failureText, request } from './bridge.ts'
+
+export type Position = { path: string; line: number; column: number }
+
+export type Preview = {
+  /** Shows the file of a coincidencia (null clears the zone). */
+  show: (match: Match | null) => void
+  /** The (line, column) under a mouse event inside the preview, or null. */
+  positionAt: (e: { clientX: number; clientY: number; target: EventTarget | null }) => Position | null
+  /** The lines container (`.pline` children), for underlines and clicks (#10). */
+  element: HTMLElement
+}
+
+export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void): Preview {
+  const title = document.createElement('div')
+  title.className = 'pv-title'
+  const body = document.createElement('div')
+  body.className = 'pv-body'
+  const lines = document.createElement('div')
+  lines.className = 'pv-lines'
+  body.append(lines)
+  root.replaceChildren(title, body)
+
+  let path = ''
+  let hitLine = 0
+  let win: PreviewWindow | null = null
+  let controller: AbortController | null = null
+  let loading = false
+  let generation = 0
+
+  function lineEl(n: number, text: string): HTMLDivElement {
+    const row = document.createElement('div')
+    row.className = 'pline'
+    row.dataset.line = String(n)
+    if (n === hitLine) row.classList.add('hit')
+    const num = document.createElement('span')
+    num.className = 'pnum'
+    num.textContent = String(n)
+    const t = document.createElement('span')
+    t.className = 'ptext'
+    t.append(document.createTextNode(text))
+    row.append(num, t)
+    return row
+  }
+
+  function notice(text: string): void {
+    const n = document.createElement('div')
+    n.className = 'pv-notice'
+    n.textContent = text
+    lines.replaceChildren(n)
+  }
+
+  function clear(): void {
+    generation++
+    controller?.abort()
+    controller = null
+    win = null
+    path = ''
+    hitLine = 0
+    loading = false
+    title.replaceChildren()
+    lines.replaceChildren()
+    root.hidden = true
+  }
+
+  async function more(dir: Direction): Promise<void> {
+    if (!win || loading || !controller) return
+    const req = moreRequest(path, win, dir)
+    if (!req) return
+    const mine = generation
+    loading = true
+    try {
+      const res = await fetchRange(req, controller.signal)
+      if (mine !== generation || !res.ok) return
+      const rows = res.lines.map((t, i) => lineEl(res.first + i, t))
+      if (dir === 'down') lines.append(...rows)
+      else {
+        // Keep what the reader sees where it was while lines appear above.
+        const before = body.scrollHeight
+        lines.prepend(...rows)
+        body.scrollTop += body.scrollHeight - before
+      }
+      win = mergeChunk(win, res)
+    } catch {
+      // Aborted or the worker is gone: scrolling again retries.
+    } finally {
+      if (mine === generation) loading = false
+    }
+  }
+
+  body.addEventListener('scroll', () => {
+    const edge = edgeReached(body)
+    if (edge) void more(edge)
+  })
+
+  function positionAt(e: { clientX: number; clientY: number; target: EventTarget | null }): Position | null {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.pline') : null
+    if (!el || !lines.contains(el)) return null
+    const line = Number(el.dataset.line)
+    const text = el.querySelector('.ptext')
+    let column = 1
+    if (text) {
+      const doc = document as Document & {
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+        caretRangeFromPoint?: (x: number, y: number) => Range | null
+      }
+      const at = doc.caretPositionFromPoint?.(e.clientX, e.clientY)
+      const range = at ? null : doc.caretRangeFromPoint?.(e.clientX, e.clientY)
+      const node = at?.offsetNode ?? range?.startContainer
+      const offset = at?.offset ?? range?.startOffset ?? 0
+      if (node && text.contains(node)) column = offset + 1
+    }
+    return { path, line, column }
+  }
+
+  lines.addEventListener('dblclick', (e) => {
+    const pos = positionAt(e)
+    if (pos) onOpen(pos)
+  })
+
+  return {
+    element: lines,
+    positionAt,
+    show(match) {
+      if (!match) return clear()
+      if (match.path === path && match.line === hitLine) return
+      clear()
+      root.hidden = false
+      path = match.path
+      hitLine = match.line
+      const where = splitPath(match.path)
+      const name = document.createElement('span')
+      name.className = 'pv-name'
+      name.textContent = where.name
+      const folder = document.createElement('span')
+      folder.className = 'pv-folder'
+      folder.textContent = where.dir
+      title.title = match.path
+      title.append(name, folder)
+
+      const mine = generation
+      controller = new AbortController()
+      loading = true
+      fetchRange(initialRequest(path, hitLine), controller.signal).then(
+        (res) => {
+          if (mine !== generation) return
+          loading = false
+          if (!res.ok) return notice(res.error)
+          lines.replaceChildren(...res.lines.map((t, i) => lineEl(res.first + i, t)))
+          win = windowOf(res)
+          lines.querySelector('.hit')?.scrollIntoView({ block: 'center' })
+        },
+        (err) => {
+          if (mine !== generation) return
+          loading = false
+          notice(failureText(err))
+        }
+      )
+    }
+  }
+}
+
+function fetchRange(input: PreviewInput, signal: AbortSignal): Promise<PreviewResult> {
+  return request<PreviewResult>('preview', input, { signal, timeoutMs: 15_000 })
+}
