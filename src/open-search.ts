@@ -1,13 +1,12 @@
 // Ctrl+Shift+F: replaces Orca's `sidebar.search.toggle` (its shortcut, palette
 // entry and menu). Writes the search document of the focused workspace and opens
-// it in the search tab with `orca file open … --focus`; opening the same path
-// again focuses the tab already open. If this throws or takes over 2 s, Orca runs
-// its own search, so failures throw; a workspace that cannot be searched
-// (remote, none focused) answers with a notice instead.
+// it in the search tab with the host's `editor.open` (the orca CLI took ~700 ms);
+// opening the same path again activates the tab already open. If this throws or
+// takes over 2 s, Orca runs its own search, so failures throw; a workspace that
+// cannot be searched (remote, none focused) answers with a notice instead.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { orcaCli } from './orca-cli.ts'
 import { WorkspaceError, resolveWorkspace } from './workspace.ts'
 import { realRoot } from './root-paths.ts'
 import { ignoredSearchDocumentFolder } from './search-location.ts'
@@ -20,9 +19,6 @@ export const SEARCH_DOCUMENT_NAME = 'Buscar en archivos.orcasearch'
 export const OLD_SEARCH_DOCUMENT_NAME = 'Buscar.orcasearch'
 
 
-function summary(res: { code: number; stdout: string; stderr: string }): string {
-  return (res.stderr || res.stdout).trim().split(/\r?\n/)[0] || `exit code ${res.code}`
-}
 
 function readDocument(file: string) {
   return existsSync(file) ? readSearchDocument(readFileSync(file, 'utf8')) : null
@@ -59,16 +55,20 @@ export function registerOpenSearch(orca: OrcaWorkerApi): void {
 
   async function openSearch(args: unknown, signal: AbortSignal): Promise<string> {
     let root: string
+    let workspaceId: string
     try {
-      root = realRoot((await resolveWorkspace(orca, null, signal)).path)
+      const workspace = await resolveWorkspace(orca, null, signal)
+      root = realRoot(workspace.path)
+      workspaceId = workspace.id
     } catch (err) {
       if (err instanceof WorkspaceError) return err.message
       throw err
     }
     const query = (args as { query?: unknown } | null)?.query
     const rel = writeSearchDocument(root, typeof query === 'string' ? query : undefined)
-    const res = await orcaCli()('orca', ['file', 'open', rel, '--worktree', `path:${root}`, '--focus', '--json'], { signal })
-    if (res.code !== 0) throw new Error(`orca file open failed: ${summary(res)}`)
+    // Activates the tab as a click in Orca's explorer does (not a preview tab);
+    // the window is already in front: the shortcut was pressed in it.
+    await orca.host.call('editor.open', { workspaceId, path: rel }, { signal })
     return 'Pestaña de búsqueda abierta'
   }
 }

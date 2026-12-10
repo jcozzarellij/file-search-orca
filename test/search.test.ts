@@ -4,13 +4,11 @@ import { afterEach, assert, test } from 'orca/testing'
 import { copyFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BUNDLED_RIPGREP, setBundledRipgrep } from '../src/ripgrep.ts'
-import { setOrcaCliRunner } from '../src/orca-cli.ts'
 import { searchFolder } from '../src/search.ts'
 import { parseMask } from '../src/shared/masks.ts'
 import { baseMask, exactMask } from '../src/shared/type-filter.ts'
 import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
 
-let restoreCli: (() => void) | null = null
 let restoreRg: (() => void) | null = null
 let savedPath: string | undefined
 afterEach(() => {
@@ -18,15 +16,8 @@ afterEach(() => {
   restoreRg = null
   if (savedPath !== undefined) process.env.PATH = savedPath
   savedPath = undefined
-  restoreCli?.()
-  restoreCli = null
   cleanupTemps()
 })
-
-/** Fakes the orca CLI that Ctrl+Shift+F calls to open the tab. */
-function fakeCli(): void {
-  restoreCli = setOrcaCliRunner(async () => ({ code: 0, stdout: '{"ok":true}', stderr: '' }))
-}
 
 async function search(dir: string, input: Record<string, unknown>): Promise<any> {
   const { worker } = await mountOn(dir)
@@ -196,9 +187,9 @@ test('an invalid regex answers with a clear error instead of an empty list', asy
 test('the search document is never a coincidencia, in .git or in the hidden folder', async () => {
   const repo = makeRepo({ 'app.py': 'aguja\n' })
   const wt = makeWorktree(repo)
-  fakeCli()
   for (const dir of [repo.dir, wt.dir]) {
-    const { worker } = await mountOn(dir)
+    // Ctrl+Shift+F writes the document and opens it with editor.open.
+    const { worker } = await mountOn(dir, { results: { 'editor.open': { opened: true } } })
     try {
       await worker.command('file-search.open', { query: 'aguja' })
       const res: any = await worker.request('search', { query: 'aguja' })
