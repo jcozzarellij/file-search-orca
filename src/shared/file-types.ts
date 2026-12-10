@@ -6,7 +6,7 @@
 // Type ids, as stored in orca.storage and sent around:
 // - a known group: its id (`python`, `html`, `javascript`, ...);
 // - an extension in no group: `.` + the extension in lower case (`.vue`);
-// - `Dockerfile` and `Makefile`: the file name.
+// - `Dockerfile` (also `Dockerfile.*`) and `Makefile`: the file name, in any case.
 
 /**
  * Lucide icon names (https://lucide.dev, ISC). The frame copies the glyphs it
@@ -65,8 +65,6 @@ const NAMED_TYPES: readonly FileType[] = [
 
 /** Dot files without extension that belong to Texto y config (besides `.env` and `.env.*`). */
 const TEXT_DOT_FILES = ['.editorconfig']
-/** Globs of those dot files, added to Texto y config's. */
-const TEXT_EXTRA_GLOBS = ['.env', '.env.*', ...TEXT_DOT_FILES]
 
 const BY_EXTENSION = new Map<string, FileType>()
 for (const g of FILE_TYPE_GROUPS) for (const ext of g.extensions) BY_EXTENSION.set(ext, g)
@@ -79,12 +77,16 @@ function unknownType(ext: string): FileType {
   return { id: `.${ext}`, name: `.${ext}`, extensions: [ext], icon: GENERIC_LOOK.icon, color: GENERIC_LOOK.color, known: false }
 }
 
-/** The type of a path (relative or absolute, `/` or `\`); null for a file without extension and no special name. */
+/**
+ * The type of a path (relative or absolute, `/` or `\`); null for a file
+ * without extension and no special name. Special names count in any case:
+ * `dockerfile`, `Dockerfile.dev`, `makefile`, `.ENV`.
+ */
 export function fileTypeOf(path: string): FileType | null {
   const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-  const named = BY_ID.get(name)
-  if (named && !named.extensions.length) return named
   const lower = name.toLowerCase()
+  if (lower === 'dockerfile' || lower.startsWith('dockerfile.')) return BY_ID.get('Dockerfile')!
+  if (lower === 'makefile') return BY_ID.get('Makefile')!
   if (lower === '.env' || lower.startsWith('.env.') || TEXT_DOT_FILES.includes(lower)) return BY_ID.get('text')!
   const dot = lower.lastIndexOf('.')
   if (dot <= 0) return null // no dot, or a dot file like `.gitignore`
@@ -109,8 +111,8 @@ export function fileLook(path: string): FileLook {
 }
 
 /** `py` -> `[pP][yY]`: ripgrep's globs are case-sensitive, the types are not. */
-function anyCase(ext: string): string {
-  return [...ext].map((c) => (c.toLowerCase() !== c.toUpperCase() ? `[${c.toLowerCase()}${c.toUpperCase()}]` : c)).join('')
+function anyCase(text: string): string {
+  return [...text].map((c) => (c.toLowerCase() !== c.toUpperCase() ? `[${c.toLowerCase()}${c.toUpperCase()}]` : c)).join('')
 }
 
 /**
@@ -122,9 +124,10 @@ export function typeGlobs(ids: readonly string[]): string[] {
   for (const id of ids) {
     const type = fileTypeById(id)
     if (!type) continue
-    if (!type.extensions.length) globs.push(type.name)
     for (const ext of type.extensions) globs.push(`*.${anyCase(ext)}`)
-    if (type.id === 'text') globs.push(...TEXT_EXTRA_GLOBS)
+    if (type.id === 'Dockerfile') globs.push(anyCase('Dockerfile'), `${anyCase('Dockerfile')}.*`)
+    if (type.id === 'Makefile') globs.push(anyCase('Makefile'))
+    if (type.id === 'text') globs.push(anyCase('.env'), `${anyCase('.env')}.*`, ...TEXT_DOT_FILES.map(anyCase))
   }
   return [...new Set(globs)]
 }

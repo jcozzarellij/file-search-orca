@@ -306,6 +306,8 @@ test('the exact search of the selector de tipos: types in any case, .env files, 
     'docencia/Modelos.PY': 'profesor\n',
     '.env.example': 'PROFESOR=1\n',
     'deploy/Dockerfile': '# profesor\n',
+    'ops/dockerfile.dev': '# profesor\n',
+    'Config/.ENV': 'PROFESOR=1\n',
     'tests/test_urls.py': 'profesor\n'
   })
   const paths = async (mask: string[] | null) => {
@@ -318,9 +320,10 @@ test('the exact search of the selector de tipos: types in any case, .env files, 
     'deploy/Dockerfile',
     'docencia/Modelos.PY',
     'docencia/urls.py',
-    'docencia/views.py'
+    'docencia/views.py',
+    'ops/dockerfile.dev'
   ])
-  assert.deepEqual(await paths(exactMask({ ...sel, types: ['text', 'javascript'] })), ['.env.example', 'static/app.js'])
+  assert.deepEqual(await paths(exactMask({ ...sel, types: ['text', 'javascript'] })), ['.env.example', 'Config/.ENV', 'static/app.js'])
   // The base search: only the negatives.
   assert.equal((await paths(baseMask({ ...sel, types: ['python'] }))).includes('static/app.min.js'), false)
   assert.equal((await paths(baseMask({ ...sel, types: ['python'] }))).includes('tests/test_urls.py'), false)
