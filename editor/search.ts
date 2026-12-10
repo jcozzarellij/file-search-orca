@@ -26,8 +26,8 @@ import { ctrlClickTargets } from './targets.ts'
 import './tooltip.ts'
 import { typePicker, type TypePicker } from './type-picker.ts'
 
-/** Wait after the last keystroke before searching. */
-const SEARCH_DELAY_MS = 150
+/** Wait after the last keystroke before searching: rg answers a truncated search in ~30 ms, so a short wait is enough to skip the keys of a word typed fast. */
+const SEARCH_DELAY_MS = 80
 
 const queryInput = document.getElementById('query') as HTMLInputElement
 const listEl = document.getElementById('list') as HTMLDivElement
