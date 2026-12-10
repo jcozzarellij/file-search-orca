@@ -1,14 +1,21 @@
 // The search handler: the bundled rg.exe over real temp folders with spaces
 // and ñ in their paths.
 import { afterEach, assert, test } from 'orca/testing'
-import { writeFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { BUNDLED_RIPGREP, setBundledRipgrep } from '../src/ripgrep.ts'
 import { setOrcaCliRunner } from '../src/orca-cli.ts'
 import { searchFolder } from '../src/search.ts'
 import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
 
 let restoreCli: (() => void) | null = null
+let restoreRg: (() => void) | null = null
+let savedPath: string | undefined
 afterEach(() => {
+  restoreRg?.()
+  restoreRg = null
+  if (savedPath !== undefined) process.env.PATH = savedPath
+  savedPath = undefined
   restoreCli?.()
   restoreCli = null
   cleanupTemps()
@@ -146,5 +153,53 @@ test('the search document is never a coincidencia, in .git or in the hidden fold
     } finally {
       await worker.deactivate()
     }
+  }
+})
+
+test('without the bundled rg.exe the search uses the rg on the PATH', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const bin = makeFolder({})
+  copyFileSync(BUNDLED_RIPGREP, join(bin.dir, 'rg.exe'))
+  restoreRg = setBundledRipgrep(join(bin.dir, 'no-existe', 'rg.exe'))
+  savedPath = process.env.PATH
+  process.env.PATH = bin.dir
+  const res = await search(folder.dir, { query: 'aguja' })
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.matches.map((m: any) => [m.path, m.line]), [['a.py', 1]])
+})
+
+test('with no ripgrep at all the search answers a clear error, and the next one works', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const empty = makeFolder({})
+  const { worker } = await mountOn(folder.dir)
+  try {
+    restoreRg = setBundledRipgrep(join(empty.dir, 'no-existe', 'rg.exe'))
+    savedPath = process.env.PATH
+    process.env.PATH = empty.dir
+    const failed: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(failed.ok, false)
+    assert.match(failed.error, /No se encontró ripgrep/)
+    restoreRg?.()
+    restoreRg = null
+    process.env.PATH = savedPath
+    const ok: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(ok.ok, true)
+    assert.equal(ok.total, 1)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('a failing search (invalid regex) does not stop the next one', async () => {
+  const folder = makeFolder({ 'a.py': 'aguja = 1\n' })
+  const { worker } = await mountOn(folder.dir)
+  try {
+    const bad: any = await worker.request('search', { query: '(', regex: true } as any)
+    assert.equal(bad.ok, false)
+    const ok: any = await worker.request('search', { query: 'aguja' } as any)
+    assert.equal(ok.ok, true)
+    assert.equal(ok.total, 1)
+  } finally {
+    await worker.deactivate()
   }
 })

@@ -5,7 +5,7 @@
 // most `limit` coincidencias, and a byte budget stops earlier if needed.
 // Aborting `signal` (the tab sent a newer consulta) kills ripgrep.
 import type { HandlerContext } from './handlers.ts'
-import { runRipgrep } from './ripgrep.ts'
+import { NO_RIPGREP, runRipgrep } from './ripgrep.ts'
 import { GIT_DOCUMENT_FOLDER, HIDDEN_DOCUMENT_FOLDER } from './search-location.ts'
 import { SEARCH_LIMIT } from './shared/protocol.ts'
 import type { Match, SearchInput, SearchResult } from './shared/protocol.ts'
@@ -104,6 +104,7 @@ function toMatch(data: RgMatch): Match {
 /** First lines of ripgrep's error output, as one readable message. */
 function errorText(stderr: string, code: number): string {
   const lines = stderr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  if (code === -1 && stderr === NO_RIPGREP) return NO_RIPGREP
   return lines.length ? `ripgrep: ${lines.slice(0, 6).join(' ')}` : `ripgrep terminó con el código ${code}.`
 }
 
@@ -123,7 +124,12 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
 
   const onLine = (line: string) => {
     if (truncated || !line.startsWith('{"type":"match"')) return
-    const match = toMatch(JSON.parse(line).data as RgMatch)
+    let match: Match
+    try {
+      match = toMatch(JSON.parse(line).data as RgMatch)
+    } catch {
+      return // a line ripgrep cut short or we cannot read: skip it, keep the search alive
+    }
     const size = Buffer.byteLength(JSON.stringify(match), 'utf8')
     if (matches.length >= input.limit || bytes + size > MAX_ANSWER_BYTES) {
       truncated = true
