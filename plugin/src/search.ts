@@ -5,10 +5,13 @@
 // The answer fits 1 MiB: long lines are trimmed around the hit, there are at
 // most `limit` coincidencias, and a byte budget stops earlier if needed.
 // Aborting `signal` (the tab sent a newer consulta) kills ripgrep.
+// With `partialId` the tab also gets the first coincidencias while ripgrep
+// still runs (SEARCH_PARTIAL_EVENT): a search that walks the whole workspace
+// for a few hits (~2 s on 18 000 files) shows the first ones at ~100 ms.
 import type { HandlerContext } from './handlers.ts'
 import { WORKSPACE_FILTERS, byPathAndLine, ripgrepFailure, ripgrepPath, runRipgrep } from './ripgrep.ts'
-import { SEARCH_LIMIT } from './shared/protocol.ts'
-import type { Match, SearchInput, SearchResult } from './shared/protocol.ts'
+import { SEARCH_LIMIT, SEARCH_PARTIAL_EVENT } from './shared/protocol.ts'
+import type { Match, SearchInput, SearchPartial, SearchResult } from './shared/protocol.ts'
 
 /** Longest `text` of a coincidencia (UTF-16 code units, without the `…` marks). */
 export const MAX_LINE = 240
@@ -17,8 +20,20 @@ const CONTEXT_BEFORE = 60
 /** Most bytes of coincidencias in one answer (requests answer at most 1 MiB). */
 const MAX_ANSWER_BYTES = 900 * 1024
 
+/**
+ * When the coincidencias found so far go to the tab (onPartial): at once on
+ * reaching PARTIAL_FIRST, else once PARTIAL_AFTER_MS passed with any; then at
+ * most every PARTIAL_EVERY_MS while more arrive, up to PARTIAL_MAX of them
+ * (a screenful and more; posts carry at most 256 KiB, 200 per 10 s).
+ */
+export const PARTIAL_FIRST = 50
+const PARTIAL_AFTER_MS = 100
+const PARTIAL_EVERY_MS = 250
+const PARTIAL_MAX = 200
+const PARTIAL_MAX_BYTES = 200 * 1024
+
 /** The handler's input, read defensively (it comes from the tab as JSON). */
-function readInput(raw: any): Required<SearchInput> {
+function readInput(raw: any): Required<Omit<SearchInput, 'partialId'>> {
   const limit = Number.isInteger(raw?.limit) && raw.limit > 0 ? Math.min(raw.limit, SEARCH_LIMIT) : SEARCH_LIMIT
   const mask = Array.isArray(raw?.mask) ? raw.mask.filter((g: unknown) => typeof g === 'string' && g.trim()) : null
   return {
@@ -32,7 +47,7 @@ function readInput(raw: any): Required<SearchInput> {
 }
 
 /** ripgrep's arguments for a search (the path `.` last: without it rg would read stdin). */
-function ripgrepArgs(input: Required<SearchInput>): string[] {
+function ripgrepArgs(input: Required<Omit<SearchInput, 'partialId'>>): string[] {
   const args = ['--json', '--no-config', input.caseSensitive ? '--case-sensitive' : '--ignore-case']
   if (input.wholeWord) args.push('--word-regexp')
   if (!input.regex) args.push('--fixed-strings')
@@ -108,8 +123,23 @@ function invalidRegexText(query: string, stderr: string): string {
   return `Expresión regular inválida «${query}»${reasons.length ? `: ${reasons[reasons.length - 1]}` : '.'}`
 }
 
-/** Searches `root`; the core of the handler, for a workspace already resolved. */
-export async function searchFolder(root: string, raw: unknown, signal: AbortSignal): Promise<SearchResult> {
+/** The answer for `matches` (sorted in place). */
+function resultOf(matches: Match[], truncated: boolean): SearchResult {
+  matches.sort(byPathAndLine)
+  const files = new Set(matches.map((m) => m.path)).size
+  return { ok: true, matches, files, total: matches.length, truncated }
+}
+
+/**
+ * Searches `root`; the core of the handler, for a workspace already resolved.
+ * `onPartial` gets the coincidencias found so far while ripgrep runs (see PARTIAL_FIRST).
+ */
+export async function searchFolder(
+  root: string,
+  raw: unknown,
+  signal: AbortSignal,
+  onPartial?: (partial: SearchResult) => void
+): Promise<SearchResult> {
   const input = readInput(raw)
   if (!input.query.trim()) return { ok: true, matches: [], files: 0, total: 0, truncated: false }
 
@@ -117,6 +147,21 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
   let bytes = 0
   let truncated = false
   let pending = ''
+  let finished = false
+  const started = Date.now()
+  let posted = 0
+  let postedAt = 0
+  const report = () => {
+    if (!onPartial || finished || truncated || matches.length <= posted) return
+    if (matches.length > PARTIAL_MAX || bytes > PARTIAL_MAX_BYTES) return
+    const now = Date.now()
+    const due = posted === 0 ? matches.length >= PARTIAL_FIRST || now - started >= PARTIAL_AFTER_MS : now - postedAt >= PARTIAL_EVERY_MS
+    if (!due) return
+    posted = matches.length
+    postedAt = now
+    onPartial(resultOf([...matches], true))
+  }
+  const ticker = onPartial ? setInterval(report, PARTIAL_AFTER_MS) : null
   // Stops ripgrep at the limit; also when the request is cancelled.
   const stop = new AbortController()
   const onAbort = () => stop.abort()
@@ -138,6 +183,7 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
     }
     matches.push(match)
     bytes += size
+    if (matches.length === PARTIAL_FIRST) report()
   }
 
   try {
@@ -150,6 +196,7 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
         const lines = (pending + chunk).split('\n')
         pending = lines.pop() ?? ''
         for (const line of lines) onLine(line)
+        report()
       }
     })
     if (pending) onLine(pending)
@@ -162,15 +209,23 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
       return { ok: false, error: ripgrepFailure(res) }
     }
   } finally {
+    finished = true
+    if (ticker) clearInterval(ticker)
     signal.removeEventListener('abort', onAbort)
   }
 
-  matches.sort(byPathAndLine)
-  const files = new Set(matches.map((m) => m.path)).size
-  return { ok: true, matches, files, total: matches.length, truncated }
+  return resultOf(matches, truncated)
 }
 
-export async function searchHandler(input: unknown, ctx: HandlerContext): Promise<SearchResult> {
+export async function searchHandler(input: any, ctx: HandlerContext): Promise<SearchResult> {
   const workspace = await ctx.workspace()
-  return searchFolder(workspace.path, input, ctx.signal)
+  const id = typeof input?.partialId === 'string' ? input.partialId : null
+  const onPartial =
+    id && ctx.panel
+      ? (result: SearchResult) => {
+          const payload: SearchPartial = { id, result }
+          ctx.orca.panels.post(SEARCH_PARTIAL_EVENT, payload as any, { panel: ctx.panel })
+        }
+      : undefined
+  return searchFolder(workspace.path, input, ctx.signal, onPartial)
 }

@@ -23,7 +23,12 @@ export type StatusLine = {
 export function statusLine(state: LiveState, input: LiveInput, workspace: WorkspaceTypes | null, rowsOnScreen = false): StatusLine {
   const filter = filterLabel(input.selection, workspace)
   if (state.kind === 'idle') return { text: '', error: false, busy: false, filter, hasRows: false }
-  if (state.kind === 'searching') return { text: '', error: false, busy: true, filter, hasRows: rowsOnScreen }
+  if (state.kind === 'searching') {
+    // The first coincidencias, while it runs: a minimum («3+»).
+    const partial = state.partial ? shownResult(state.partial, null, input.selection) : null
+    if (partial?.ok && partial.total > 0) return { text: headerText(partial), error: false, busy: true, filter, hasRows: true }
+    return { text: '', error: false, busy: true, filter, hasRows: rowsOnScreen }
+  }
   const shown = shownResult(state.base, state.exact, input.selection)
   if (!shown.ok) return { text: shown.error, error: true, busy: false, filter: '', hasRows: false }
   const text = shown.total === 0 && !shown.pending ? 'Sin coincidencias' : headerText(shown)
@@ -35,7 +40,7 @@ export function statusLine(state: LiveState, input: LiveInput, workspace: Worksp
  * the search found (the list then offers «Quitar filtro»); null otherwise.
  */
 export function filteredOutNotice(state: LiveState, input: LiveInput): string | null {
-  if (state.kind !== 'done' || !state.base.ok || state.base.total === 0 || !isFilterActive(input.selection)) return null
+  if (state.kind !== 'done' || !state.base || !state.base.ok || state.base.total === 0 || !isFilterActive(input.selection)) return null
   const shown = shownResult(state.base, state.exact, input.selection)
   if (!shown.ok || shown.total > 0 || shown.pending) return null
   const { total, truncated } = state.base

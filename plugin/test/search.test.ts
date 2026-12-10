@@ -184,6 +184,39 @@ test('an invalid regex answers with a clear error instead of an empty list', asy
   assert.ok(res.error.includes('f('), res.error)
 })
 
+test('with a partialId the first 50 coincidencias reach the asking tab before the answer, in path order', async () => {
+  const lines = Array.from({ length: 70 }, (_, i) => `aguja ${i}`).join('\n')
+  const folder = makeFolder({ 'b.py': lines, 'a.py': lines })
+  const { worker } = await mountOn(folder.dir)
+  try {
+    const res: any = await worker.request('search', { query: 'aguja', partialId: 'p-1' } as any, { panel: 'search' })
+    assert.equal(res.total, 140)
+    const partials = worker.posts.filter((p) => p.event === 'search.partial')
+    assert.equal(partials.length, 1)
+    const first: any = partials[0].payload
+    assert.equal(first.id, 'p-1')
+    assert.equal(first.result.total, 50)
+    assert.equal(first.result.truncated, true)
+    const keys = first.result.matches.map((m: any) => `${m.path}:${String(m.line).padStart(3, '0')}`)
+    assert.deepEqual(keys, [...keys].sort())
+    assert.ok(partials[0].panel, 'posted to the asking tab only')
+    assert.deepEqual(worker.refusals, [])
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('without a partialId the search posts nothing', async () => {
+  const folder = makeFolder({ 'a.py': Array.from({ length: 70 }, () => 'aguja').join('\n') })
+  const { worker } = await mountOn(folder.dir)
+  try {
+    await worker.request('search', { query: 'aguja' }, { panel: 'search' })
+    assert.deepEqual(worker.posts, [])
+  } finally {
+    await worker.deactivate()
+  }
+})
+
 test('the search document is never a coincidencia, in .git or in the hidden folder', async () => {
   const repo = makeRepo({ 'app.py': 'aguja\n' })
   const wt = makeWorktree(repo)

@@ -140,6 +140,13 @@ Se abre alineado al borde derecho del campo y contiene, en este orden:
   - Mientras tanto, la lista muestra la base filtrada con «Buscando…».
   - En el menú, los tipos marcados muestran el conteo exacto de la segunda búsqueda; los demás, «≥ N» de la base. La fila de estado muestra el total de lo que se ve.
   - Sin truncado no hay segunda búsqueda.
+- **Velocidad (revisión del 2026-12-10, rama `perf/velocidad`):**
+  - Con un filtro positivo activo, la búsqueda exacta va primero y es la lista; la base corre después, con límite 200 (`FILTERED_BASE_LIMIT`), solo para contar el menú («≥ N» si se corta). Motivo: en epunemi (18 303 archivos) una Consulta rara tarda ~210 ms con los tipos y ~650 ms sin ellos; lanzar la base completa primero (o a la vez) retrasaba la lista sin cambiar lo que se ve.
+  - Si la base vuelve completa, se muestra filtrada (igual a la exacta) y la exacta en curso se cancela. Quitar todos los tipos con una base cortada en 200 lanza una búsqueda nueva sin límite, sin esperar.
+  - Sin filtro positivo todo sigue igual: la base es la lista; marcar un tipo la refiltra y, si venía truncada, lanza la exacta.
+  - Primeras coincidencias antes: la búsqueda que da la lista pide `partialId` y el worker envía con `orca.panels.post('search.partial', …)` lo encontrado hasta ese momento (a las 50 coincidencias, o a los 100 ms con alguna; luego cada 250 ms, hasta 200). La pestaña las pinta como mínimo («16+») con «Buscando…» y la respuesta completa las sustituye sin perder la selección. «class Profesor» en epunemi: primeras filas a ~110 ms en vez de ~600 ms.
+  - Espera tras teclear: 80 ms (antes 150).
+  - Conteo de tipos (`fileTypes`): se pide después de que la primera búsqueda pinte, y el worker lo guarda 10 s por workspace.
 - **Archivos sin extensión:**
   - Un archivo de punto conocido (`.env`, `.env.*`, `.editorconfig`) va a «Texto y config».
   - `Dockerfile` y `Makefile` forman cada uno su propio tipo, con el nombre del archivo.

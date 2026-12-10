@@ -49,7 +49,19 @@ export type SearchInput = {
   mask?: string[] | null
   /** Most coincidencias returned (default SEARCH_LIMIT). */
   limit?: number
+  /**
+   * Set by the tab to get the first coincidencias before the answer: the
+   * worker posts SEARCH_PARTIAL_EVENT ({ id: partialId, result }) to the
+   * asking tab while ripgrep runs (see `search.ts`).
+   */
+  partialId?: string
 }
+
+/** The worker's post with the coincidencias found so far of a search that runs. */
+export const SEARCH_PARTIAL_EVENT = 'search.partial'
+
+/** Payload of SEARCH_PARTIAL_EVENT: `result` is in path order and always `truncated` (more may come). */
+export type SearchPartial = { id: string; result: SearchResult }
 
 /** open: a coincidencia opened in an Orca tab at its line and column. */
 export type OpenInput = {

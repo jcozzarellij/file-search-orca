@@ -4,13 +4,17 @@
 // line. Pure: no DOM, no node:*. Rules: "Filtrar y contar", "Truncado" and
 // "Reglas de combinación" in docs/superpowers/specs/2026-12-10-ui-nativa-busqueda-design.md.
 //
-// The flow, per Consulta:
-// 1. Base search: `search` with `mask: baseMask(selection)` (only negatives).
-// 2. The tab shows `shownResult(base, null, selection)` and counts the menu with
-//    `menuCounts(base, null, selection)`.
-// 3. If `needsExactSearch(base, selection)`: a second `search` with
-//    `mask: exactMask(selection)`; when it answers, pass it as `exact` to
-//    shownResult and menuCounts. live-search.ts runs both with one cancellation.
+// The flow, per Consulta (live-search.ts runs it, with one cancellation):
+// - Without a positive filter: the base search, `search` with
+//   `mask: baseMask(selection)` (only negatives), is the list and counts the
+//   menu. Checking a type then refilters it; if it came back truncated, the
+//   exact search (`mask: exactMask(selection)`) runs too and replaces the list.
+// - With one: the exact search runs first and is the list; then the base,
+//   stopping at `baseLimit(selection)` (FILTERED_BASE_LIMIT), counts the menu
+//   («≥ N» when cut). A rare Consulta on 18 000 files: ~210 ms with the types
+//   instead of ~650 ms for the base, and the base no longer runs beside it.
+// The tab shows `shownResult(base, exact, selection)` and counts the menu with
+// `menuCounts(base, exact, selection)`.
 import { FILE_TYPE_GROUPS, fileTypeById, fileTypeOf, typeGlobs, type FileType } from './file-types.ts'
 import { parseMask } from './masks.ts'
 import type { FileTypeCount, Match, Result, SearchResult } from './protocol.ts'
@@ -55,6 +59,18 @@ export function hasPositiveFilter(selection: TypeSelection): boolean {
  */
 export function isFilterActive(selection: TypeSelection): boolean {
   return selection.types.length > 0 || parseMask(selection.custom) !== null
+}
+
+/** Most coincidencias of the base search while a positive filter is on (see baseLimit). */
+export const FILTERED_BASE_LIMIT = 200
+
+/**
+ * `SearchInput.limit` of the base search: FILTERED_BASE_LIMIT with a positive
+ * filter (the base then only counts the menu, «≥ N» when cut), else null
+ * (the default limit, the list shows the base).
+ */
+export function baseLimit(selection: TypeSelection): number | null {
+  return hasPositiveFilter(selection) ? FILTERED_BASE_LIMIT : null
 }
 
 /** `SearchInput.mask` of the base search: excluir minificados and Personalizada's `!` globs; null when none. */
@@ -169,23 +185,22 @@ export type ShownResult = Result<{
 }>
 
 /**
- * What the tab shows: the base filtered by the selection, or the exact search
- * once it answered (when it is needed; else `exact` is ignored). While it runs
- * the filtered base is a minimum (`truncated`) and `pending`.
+ * What the tab shows. Without a positive filter, the base. With one: the base
+ * filtered when it is complete, else the exact search once it answered, else
+ * (it runs) the truncated base filtered, a minimum (`truncated`) and `pending`.
+ * The base may be null while only the exact search answered (it runs first
+ * with a positive filter); with neither, an empty `pending` list.
  */
-export function shownResult(base: SearchResult, exact: SearchResult | null, selection: TypeSelection): ShownResult {
-  if (!base.ok) return base
-  const needed = needsExactSearch(base, selection)
-  if (needed && exact) return exact.ok ? { ...exact, pending: false } : exact
-  const matches = filterMatches(base.matches, selection)
-  return {
-    ok: true,
-    matches,
-    files: new Set(matches.map((m) => m.path)).size,
-    total: matches.length,
-    truncated: base.truncated,
-    pending: needed
+export function shownResult(base: SearchResult | null, exact: SearchResult | null, selection: TypeSelection): ShownResult {
+  if (base && !base.ok) return base
+  const filtered = (b: Extract<SearchResult, { ok: true }>, pending: boolean): ShownResult => {
+    const matches = filterMatches(b.matches, selection)
+    return { ok: true, matches, files: new Set(matches.map((m) => m.path)).size, total: matches.length, truncated: b.truncated, pending }
   }
+  if (base && !needsExactSearch(base, selection)) return filtered(base, false)
+  if (exact) return exact.ok ? { ...exact, pending: false } : exact
+  if (base) return filtered(base, true)
+  return { ok: true, matches: [], files: 0, total: 0, truncated: false, pending: true }
 }
 
 /** A count of the menu: exact, or a minimum shown «≥ N». */

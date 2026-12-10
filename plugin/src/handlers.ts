@@ -9,6 +9,8 @@ import type { Failure, WorkspaceInfo } from './shared/protocol.ts'
 export type HandlerContext = {
   orca: OrcaWorkerApi
   signal: AbortSignal
+  /** The id of the asking tab (or panel), for `orca.panels.post(..., { panel })`. */
+  panel?: string
   /** The workspace the request is about (focused one unless input.workspaceId). */
   workspace: () => Promise<WorkspaceInfo>
 }
@@ -22,12 +24,13 @@ export function toFailure(err: unknown): Failure | null {
 
 export function registerHandlers(orca: OrcaWorkerApi, handlers: Record<string, Handler>): void {
   for (const [name, handler] of Object.entries(handlers)) {
-    orca.panels.handle(name, async (input, { signal }) => {
+    orca.panels.handle(name, async (input, { signal, panel }) => {
       const data = (input ?? {}) as Record<string, unknown>
       let workspace: Promise<WorkspaceInfo> | undefined
       const ctx: HandlerContext = {
         orca,
         signal,
+        panel: panel?.id,
         workspace: () => (workspace ??= resolveWorkspace(orca, data.workspaceId as string | undefined, signal))
       }
       try {
