@@ -35,8 +35,6 @@ export type SearchDocument = {
   openedAt: number
 }
 
-/** closeSearch: the tab asks to be closed (Esc). */
-export type CloseSearchResult = Result<{}>
 
 /** search: the consulta with its modes and máscara de archivos. */
 export type SearchInput = {

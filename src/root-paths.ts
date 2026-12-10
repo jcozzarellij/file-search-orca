@@ -1,5 +1,5 @@
 // Paths against the workspace root, for the handlers that take a path from the
-// tab (open, preview) or write under the root (Ctrl+Shift+F, closeSearch).
+// tab (open, preview) or write under the root (Ctrl+Shift+F).
 import { realpathSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 

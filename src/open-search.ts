@@ -5,14 +5,12 @@
 // its own search, so failures throw; a workspace that cannot be searched
 // (remote, none focused) answers with a notice instead.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { orcaCli } from './orca-cli.ts'
 import { WorkspaceError, resolveWorkspace } from './workspace.ts'
-import type { HandlerContext } from './handlers.ts'
 import { realRoot } from './root-paths.ts'
-import { ignoredSearchDocumentFolder, searchDocumentFolder } from './search-location.ts'
-import type { CloseSearchResult } from './shared/protocol.ts'
+import { ignoredSearchDocumentFolder } from './search-location.ts'
 import { initialSearchDocument, readSearchDocument } from './shared/search-document.ts'
 
 export const OPEN_SEARCH_COMMAND = 'file-search.open'
@@ -35,18 +33,6 @@ export function writeSearchDocument(root: string, query?: string): string {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(initialSearchDocument(previous, query, Date.now()), null, 1))
   return rel
-}
-
-/**
- * Esc in the search tab. No host method or CLI command closes an editor tab,
- * so the worker removes the search document and Orca drops the tab of a file
- * deleted on disk (to verify live; Ctrl+W and the tab's × always work).
- */
-export async function closeSearchHandler(_input: unknown, ctx: HandlerContext): Promise<CloseSearchResult> {
-  const root = realRoot((await ctx.workspace()).path)
-  const file = join(root, ...searchDocumentFolder(root).split('/'), SEARCH_DOCUMENT_NAME)
-  rmSync(file, { force: true })
-  return { ok: true }
 }
 
 export function registerOpenSearch(orca: OrcaWorkerApi): void {

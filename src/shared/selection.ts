@@ -24,8 +24,6 @@ export type SelectionHandlers = {
   onChange: (index: number) => void
   /** Enter or double click on a row. */
   onOpen: (index: number) => void
-  /** Esc. */
-  onClose: () => void
 }
 
 export type Selection = {
@@ -77,9 +75,6 @@ export function createSelection(handlers: SelectionHandlers): Selection {
         case 'Enter':
           if (index < 0) return false
           handlers.onOpen(index)
-          return true
-        case 'Escape':
-          handlers.onClose()
           return true
         default:
           return false

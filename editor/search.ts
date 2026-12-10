@@ -6,7 +6,7 @@
 // - preview.ts and targets.ts: the Vista previa and its Ctrl+click Destinos;
 // - src/shared/live-search.ts: search while typing, cancelling the previous one.
 // Built from DOM nodes, never innerHTML with file or search content.
-import type { CloseSearchResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
+import type { OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch } from '../src/shared/live-search.ts'
 import { createSelection, type KeyOrigin } from '../src/shared/selection.ts'
 import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
@@ -39,7 +39,8 @@ function applyTypography(t: Typography): void {
 
 const preview = previewZone(document.getElementById('preview') as HTMLDivElement, (pos) => openAt(pos.path, pos.line, pos.column))
 
-// Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
+// Selection and keyboard: arrows and Enter (open). Esc closes nothing: no Orca
+// API closes an editor tab (Ctrl+W and the tab's × do), see docs/orca-plugin/api.md.
 // Created before `live`: createLiveSearch reports its first state at once, and onState uses it.
 const selection = createSelection({
   onChange: (index) => {
@@ -49,12 +50,6 @@ const selection = createSelection({
   onOpen: (index) => {
     const m = list.matches()[index]
     if (m) openAt(m.path, m.line, m.column)
-  },
-  onClose: () => {
-    live.dispose()
-    request<CloseSearchResult>('closeSearch').then((res) => {
-      if (!res.ok) list.show({ kind: 'done', result: res })
-    }, showFailure)
   }
 })
 const live = createLiveSearch({

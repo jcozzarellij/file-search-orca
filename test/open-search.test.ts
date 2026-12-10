@@ -109,20 +109,6 @@ test('when the CLI cannot open the tab the command fails, so Orca runs its own s
   }
 })
 
-test('Esc: closeSearch removes the search document of the workspace', async () => {
-  const repo = makeRepo()
-  fakeCli()
-  const { worker } = await mountOn(repo.dir)
-  try {
-    await worker.command(COMMAND)
-    const res: any = await worker.request('closeSearch')
-    assert.equal(res.ok, true)
-    assert.equal(existsSync(join(repo.dir, '.git', 'file-search', 'Buscar.orcasearch')), false)
-  } finally {
-    await worker.deactivate()
-  }
-})
-
 test('in a folder that is not a git repo the document goes in a hidden folder of the workspace', async () => {
   const folder = makeFolder({ 'a.txt': 'x\n' })
   const calls = fakeCli()

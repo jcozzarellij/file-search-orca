@@ -5,8 +5,7 @@ function setup() {
   const events: string[] = []
   const sel = createSelection({
     onChange: (index) => events.push(`select:${index}`),
-    onOpen: (index) => events.push(`open:${index}`),
-    onClose: () => events.push('close')
+    onOpen: (index) => events.push(`open:${index}`)
   })
   return { sel, events }
 }
@@ -57,22 +56,20 @@ test('Enter opens the selected row, and does nothing without one', () => {
   assert.deepEqual(events, ['select:0', 'select:1', 'open:1'])
 })
 
-test('Esc closes the tab, and keys with modifiers or other keys are not handled', () => {
+test('Esc, keys with modifiers and other keys are not handled', () => {
   const { sel, events } = setup()
   sel.setCount(2)
-  assert.equal(sel.handleKey(key('Escape')), true)
-  for (const ev of [key('ArrowDown', { ctrlKey: true }), key('Enter', { shiftKey: true }), key('Escape', { altKey: true }), key('a')]) {
+  for (const ev of [key('Escape'), key('ArrowDown', { ctrlKey: true }), key('Enter', { shiftKey: true }), key('a')]) {
     assert.equal(sel.handleKey(ev), false)
   }
   assert.equal(sel.current(), 0)
-  assert.deepEqual(events, ['select:0', 'close'])
+  assert.deepEqual(events, ['select:0'])
 })
 
-test('in another control (the máscara field) Enter and arrows are not handled; Esc still closes', () => {
+test('in another control (the máscara field) Enter and arrows are not handled', () => {
   const { sel, events } = setup()
   sel.setCount(3)
   for (const k of ['Enter', 'ArrowDown', 'ArrowUp']) assert.equal(sel.handleKey({ key: k, origin: 'other' }), false, k)
-  assert.equal(sel.handleKey({ key: 'Escape', origin: 'other' }), true)
   assert.equal(sel.handleKey({ key: 'Enter', origin: 'field' }), true)
-  assert.deepEqual(events, ['select:0', 'close', 'open:0'])
+  assert.deepEqual(events, ['select:0', 'open:0'])
 })
