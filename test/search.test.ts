@@ -133,6 +133,38 @@ test('cancelling a search kills ripgrep and answers that it was cancelled', asyn
   assert.deepEqual(await searchFolder(folder.dir, { query: 'aguja' }, AbortSignal.abort()), { ok: false, error: 'Búsqueda cancelada.' })
 })
 
+test('Cc distinguishes `Profesor` from `profesor`; without it both are found', async () => {
+  const folder = makeFolder({ 'a.py': 'Profesor = 1\nprofesor = 2\n' })
+  const lines = (res: any) => res.matches.map((m: any) => m.line)
+  assert.deepEqual(lines(await search(folder.dir, { query: 'Profesor' })), [1, 2])
+  assert.deepEqual(lines(await search(folder.dir, { query: 'Profesor', caseSensitive: true })), [1])
+  assert.deepEqual(lines(await search(folder.dir, { query: 'profesor', caseSensitive: true })), [2])
+})
+
+test('W finds `profesor` but not `profesores`', async () => {
+  const folder = makeFolder({ 'a.py': 'profesores = []\nprofesor = 1\n' })
+  const all = await search(folder.dir, { query: 'profesor' })
+  assert.deepEqual(all.matches.map((m: any) => m.line), [1, 2])
+  const whole = await search(folder.dir, { query: 'profesor', wholeWord: true })
+  assert.deepEqual(whole.matches.map((m: any) => m.line), [2])
+})
+
+test('a regex like `render\\(.*listado` matches; the same text is literal without .*', async () => {
+  const folder = makeFolder({ 'v.py': "return render(request, 'listado.html')\nrender(x)\n" })
+  const regex = await search(folder.dir, { query: 'render\\(.*listado', regex: true })
+  assert.deepEqual(regex.matches.map((m: any) => [m.line, m.ranges]), [[1, [[7, 31]]]])
+  const literal = await search(folder.dir, { query: 'render\\(.*listado' })
+  assert.deepEqual(literal.matches, [])
+})
+
+test('an invalid regex answers with a clear error instead of an empty list', async () => {
+  const folder = makeFolder({ 'a.py': 'f(x)\n' })
+  const res = await search(folder.dir, { query: 'f(', regex: true })
+  assert.equal(res.ok, false)
+  assert.ok(res.error.startsWith('Expresión regular inválida'), res.error)
+  assert.ok(res.error.includes('f('), res.error)
+})
+
 test('the search document is never a coincidencia, in .git or in the hidden folder', async () => {
   const repo = makeRepo({ 'app.py': 'aguja\n' })
   const wt = makeWorktree(repo)

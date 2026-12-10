@@ -107,6 +107,12 @@ function errorText(stderr: string, code: number): string {
   return lines.length ? `ripgrep: ${lines.slice(0, 6).join(' ')}` : `ripgrep terminó con el código ${code}.`
 }
 
+/** The message for a regex ripgrep could not parse: its reason (`unclosed group`) without the pattern dump. */
+function invalidRegexText(query: string, stderr: string): string {
+  const reasons = [...stderr.matchAll(/^error: (.+)$/gm)].map((m) => m[1].trim())
+  return `Expresión regular inválida «${query}»${reasons.length ? `: ${reasons[reasons.length - 1]}` : '.'}`
+}
+
 /** Searches `root`; the core of the handler, for a workspace already resolved. */
 export async function searchFolder(root: string, raw: unknown, signal: AbortSignal): Promise<SearchResult> {
   const input = readInput(raw)
@@ -150,6 +156,9 @@ export async function searchFolder(root: string, raw: unknown, signal: AbortSign
     if (signal.aborted) return { ok: false, error: 'Búsqueda cancelada.' }
     // 0: found, 1: nothing found, 2: an error (maybe after some matches, e.g. an unreadable file).
     if (!truncated && res.code !== 0 && res.code !== 1 && matches.length === 0) {
+      if (input.regex && /regex parse error|error parsing/i.test(res.stderr)) {
+        return { ok: false, error: invalidRegexText(input.query, res.stderr) }
+      }
       return { ok: false, error: errorText(res.stderr, res.code) }
     }
   } finally {
