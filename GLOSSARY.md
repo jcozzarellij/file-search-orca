@@ -9,7 +9,7 @@ Un worktree de git o una carpeta de proyecto abierta en Orca; es la unidad sobre
 _Avoid_: Proyecto, repo (cuando se habla de la unidad de la búsqueda)
 
 **Pestaña de búsqueda**:
-La pestaña del editor de Orca (un custom editor) que dibuja toda la interfaz: consulta, modos, máscara, lista de coincidencias y vista previa. Hay una por workspace.
+La pestaña del editor de Orca (un custom editor) que dibuja toda la interfaz: consulta, modos, selector de tipos, árbol de coincidencias y vista previa. Hay una por workspace.
 _Avoid_: Modal, ventana de búsqueda, panel
 
 **Consulta**:
@@ -17,11 +17,19 @@ El texto que se escribe en el campo de búsqueda. Es literal salvo que el modo `
 _Avoid_: Query, patrón (salvo al hablar de regex)
 
 **Modos**:
-Los tres interruptores de la consulta: **Cc** (distinguir mayúsculas), **W** (palabra completa) y **.\*** (expresión regular). Se recuerdan entre búsquedas.
+Los tres interruptores de la consulta, dentro del campo: **Aa** (Cc, distinguir mayúsculas), **ab** (W, palabra completa) y **.\*** (expresión regular). Se recuerdan entre búsquedas.
 _Avoid_: Opciones, flags
 
-**Máscara de archivos**:
-Lista de globs separados por comas (`*.py, urls.py`, con `!` para excluir) que limita en qué archivos se busca. Se activa con su casilla y se elige también de un desplegable de frecuentes y recientes.
+**Tipo de archivo**:
+Un grupo de extensiones con nombre, icono y color (Python = `py`, `pyi`; HTML; JavaScript / TS…), una extensión sin grupo (`.vue`) o un nombre de archivo propio (`Dockerfile`, `Makefile`). Da el icono y el color de cada archivo en la pestaña.
+_Avoid_: Extensión (cuando se habla del grupo), lenguaje
+
+**Selector de tipos**:
+El botón al final del campo de búsqueda y su menú, que limitan en qué archivos se buscan las coincidencias: varios tipos de archivo marcados a la vez, con sus conteos en el workspace, «Excluir minificados» y «Personalizada…». Lo elegido es global (vale en todos los workspaces) y el botón queda resaltado mientras filtra.
+_Avoid_: Filtro, máscara (salvo para «Personalizada…»)
+
+**Máscara de archivos** («Personalizada…»):
+Lista de globs separados por comas (`*.py, urls.py`, con `!` para excluir) que se escribe en «Personalizada…» del selector de tipos. Sus globs positivos se suman a los tipos marcados; los `!` siempre restringen. Las últimas cinco quedan en «Recientes».
 _Avoid_: Filtro, File mask (en la interfaz en español)
 
 **Coincidencia**:

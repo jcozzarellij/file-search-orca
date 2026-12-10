@@ -12,7 +12,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
 - [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
 - [ ] ⏳ After Ctrl+Shift+F the field shows the previous consulta selected, but the keys reach it only after a click in the tab: Orca focuses the tab, not the frame inside it, and a frame cannot take the keyboard focus by itself (`window.focus()` + `input.focus()` leave `document.hasFocus()` false; verified live).
-- [ ] Esc closes only the menus of the tab (history, máscaras, Destinos); no Orca API closes an editor tab, so Ctrl+W or the tab's × close it (verified live).
+- [ ] Esc closes only the menus of the tab (history, selector de tipos, Destinos); no Orca API closes an editor tab, so Ctrl+W or the tab's × close it (verified live).
 - [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
 - [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
 - [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
@@ -24,25 +24,34 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Typing fast never leaves an older answer on screen, and Task Manager shows no `rg.exe` left running after typing stops.
 - [ ] ⏳ A consulta with more than 1000 coincidencias (e.g. `import`) shows "1000+ coincidencias en …" and Orca stays responsive.
 - [ ] ⏳ A consulta with no coincidencias shows "Sin coincidencias".
-- [ ] ⏳ Rows: the line without its indentation, every hit highlighted (readable in light and dark), and on the right folder, file name and `:line`; a minified file shows a trimmed line with `…`.
+- [ ] ⏳ Coincidencia rows: line number in grey, then the line without its indentation in the editor's font, every hit highlighted (readable in light and dark); a minified file shows a trimmed line with `…`.
 - [ ] ⏳ Files in `.gitignore` (`node_modules`, `venv`), binaries, anything under `.git` and the search document never appear; hidden files that git tracks (`.github/workflows/*.yml`, `.env.example`) do; paths with spaces, tildes and ñ show right.
 
 ## Query and modes
 - [ ] ⏳ A search in progress is cancelled by further typing.
-- [ ] ⏳ Cc, W and .* buttons (pressed = active) behave as in PyCharm: `Profesor` vs `profesor`, `profesor` not finding `profesores`, `render\(.*listado`; without .* `a.b(` is literal.
+- [ ] ⏳ Aa (Cc), ab (W) and .* buttons inside the field (pressed = active) behave as in PyCharm: `Profesor` vs `profesor`, `profesor` not finding `profesores`, `render\(.*listado`; without .* `a.b(` is literal.
 - [ ] ⏳ An invalid regex (`f(` with .*) shows "Expresión regular inválida «f(»: …" in red instead of an empty list.
 - [ ] ⏳ Modes survive closing and reopening the tab and restarting Orca.
 - [ ] ⏳ The plain arrows in the field move the selected coincidencia (as in PyCharm). **Alt+↓** opens the history of consultas under the field (most recent first, no repeats; it survives a restart); ↑/↓ move in it, Enter or a click searches that consulta (no file opens), Esc or Alt+↑ closes only the history, typing closes it.
 
-## File mask (#7)
-- [ ] ⏳ Checkbox, comma lists, `!` exclusions and the dropdown with frequent and recent masks.
-- [ ] ⏳ The dropdown picks a mask with one click (turns the checkbox on and searches); Esc with the menu open closes only the menu, also when it was opened with the chevron or with the checkbox off (field disabled).
-- [ ] ⏳ Checkbox, mask text and recents are remembered after closing and reopening the tab and after restarting Orca.
+## Selector de tipos
+- [ ] ⏳ At the end of the field, after a separator: «Todos» without a filter; with types, the first type's icon and extension and «+N»; only Personalizada, its text cut with `…`. With any filter the button stays in the primary colour, also after closing the tab or in another workspace (the filter is global). Its tooltip lists the whole filter.
+- [ ] ⏳ A click opens the menu aligned with the field's right edge, with a short scale-in; it fits the frame (scrolls when the tab is short, opens above when there is no room below). Esc, a click outside or the button close it, and the focus goes back to the field.
+- [ ] ⏳ The menu, in order: Todos los archivos, the workspace's tipos de archivo by number of files (at most 10 and «Más tipos…», which shows the rest in place), Excluir: Archivos minificados (checked by default), Recientes (if any) and Personalizada… with its field inside the menu.
+- [ ] ⏳ Counts: with a consulta, coincidencias of each type («20»); types with 0 dimmed but checkable; with a truncated search («1000+»), «≥ N»; without a consulta, the number of files. Before `fileTypes` answers, the 8 known groups show without numbers.
+- [ ] ⏳ Checking a type filters the list at once without closing the menu (no new search when the base was complete); with a truncated base a second search runs and the status shows «Buscando…» meanwhile; checking several types shows them all.
+- [ ] ⏳ Keyboard in the menu: ↑/↓ move (skipping titles), Space or Enter check, Enter on Personalizada focuses its field; in the field ↑/↓ leave it, Enter keeps the text in Recientes. Enter in the menu never opens a coincidencia.
+- [ ] ⏳ Personalizada accepts the old masks (`*.py, urls.py`, `!tests/*`): positive globs add to the types, `!` globs always restrict. A recent puts its text back (clicking the active one clears it).
+- [ ] ⏳ The old máscara migrates once: if it was on, its text appears in Personalizada; if off, only in Recientes. Types, Excluir minificados, Personalizada and Recientes survive closing the tab and restarting Orca.
+- [ ] ⏳ The status line reads «Filtrado por: Python, HTML» while a filter is active; a checked type with no files in this workspace reads «Python (sin archivos aquí)».
 
-## Results and preview
-- [ ] ⏳ Header counts ("N coincidencias en M archivos", "1000+"), highlighted match, path and line on the right.
-- [ ] ⏳ Arrows, click, double click and Enter (opens the file at the line and column), "Buscando…" and "Sin coincidencias" states.
-- [ ] ⏳ Preview: line numbers, centered highlighted line, scroll for more context, Orca's editor font.
+## Results tree and preview
+- [ ] ⏳ Status line under the field: «20 coincidencias en 6 archivos» (numbers in bold, «1000+»), a small spinner with «Buscando…», «Sin coincidencias», errors in red; Expandir todo / Contraer todo on the right (disabled without results).
+- [ ] ⏳ Coincidencias grouped by file like Orca's explorer: 24 px rows, chevron, icon in the tipo de archivo's colour (Python blue, HTML orange…, readable in light and dark), name, folder in grey and a count pill. More than 50 files: all collapsed but the first.
+- [ ] ⏳ The chevron turns and the file's rows slide in or out; new rows fade in staggered (at most 20); with «Reducir movimiento» in Windows nothing animates. Typing never waits on an animation.
+- [ ] ⏳ Keyboard: ↑/↓ walk file and coincidencia rows (also from the field); in the list → expands or goes to the first coincidencia, ← collapses or goes up to the file; Enter opens a coincidencia, or expands/collapses a file. Click selects, a click on the chevron toggles, double click opens (or toggles a file).
+- [ ] ⏳ Expandir todo / Contraer todo act on every file; collapsing hands the selection to the file row.
+- [ ] ⏳ Vista previa header: the file's icon, name, «carpeta · línea N» and «Abrir», which opens like Enter. Selecting a file row shows its first coincidencia. The Vista previa has the editor's background, darker or lighter than the list's surface.
 
 ## Ctrl+click
 - [ ] ⏳ Ctrl + hover underlines template, static and Python symbols; Ctrl+click opens the target; several targets show a list; no target shows a notice.
@@ -52,7 +61,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ The search document never shows in results or in `git status`.
 
 ## Theme
-- [ ] ⏳ Light and dark themes: colours, dropdowns (máscaras, history, Destinos), notices, tooltips (a pill below the control, never cut by the frame edge).
+- [ ] ⏳ Light and dark themes: colours, menus (selector de tipos, history, Destinos), notices, tooltips (a pill below the control, never cut by the frame edge).
 
 ## Vista previa (#9)
 - [ ] ⏳ Debajo de la lista aparece la vista previa del archivo de la coincidencia seleccionada, con nombre y carpeta arriba; sigue a clic y flechas.
