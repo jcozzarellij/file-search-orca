@@ -4,114 +4,220 @@
 <meta charset="utf-8" />
 <style>
 /* Search tab (editor/search.ts). Orca injects the --orca-* tokens and the
-   light/dark class on <html>; never declare --orca-* here. The --font-*
-   variables come from editor.readTypography. */
+   light/dark class on <html>; never declare --orca-* here, only read them
+   (fallbacks are for a bare browser). The surface is --orca-card like Orca's
+   sidebars, the Vista previa --orca-background like its editor. Rows, menus,
+   buttons and tooltips copy Orca's explorer (as worktree-git-orca's panel).
+   The --font-* variables come from editor.readTypography: only code uses them.
+   The only colours of our own are the tipos de archivo's (--ft-light/--ft-dark,
+   set per icon from shared/file-types.ts). */
 :root {
-  --fg: var(--orca-foreground, #d4d4d4); --muted: var(--orca-muted-foreground, #858585);
-  --line: var(--orca-border, #2d2d2d);
-  --font: var(--font-family, var(--orca-font-mono, Consolas, monospace));
+  --fg: var(--orca-foreground, #e4e4e4); --muted: var(--orca-muted-foreground, #8f8f8f);
+  --line: var(--orca-border, #2d2d2d); --primary: var(--orca-primary, #86a8f5);
+  --hover: color-mix(in srgb, var(--fg) 7%, transparent); --press: color-mix(in srgb, var(--fg) 11%, transparent);
+  --sel: color-mix(in srgb, var(--primary) 22%, transparent);
+  --hit: color-mix(in srgb, var(--primary) 32%, transparent);
+  --hit-line: color-mix(in srgb, var(--primary) 11%, transparent);
+  --radius: var(--orca-radius, 7px); --row-h: 24px;
+  --sans: var(--orca-font-sans, system-ui, sans-serif);
+  --mono: var(--font-family, var(--orca-font-mono, Consolas, monospace));
   --size: var(--font-size, 13px); --lh: var(--line-height, 19px);
+  /* Orca's motion: short, ease-out. */
+  --ease: cubic-bezier(.16, 1, .3, 1); --fast: 120ms; --med: 160ms;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
-  font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
-.bar { position: relative; display: flex; padding: 10px 14px 0; }
-/* History of consultas (editor/header.ts): under the field, Alt+↓. */
-.history-menu { position: absolute; z-index: 10; top: 100%; left: 14px; right: 14px; margin-top: 2px; max-height: 240px; overflow: auto; padding: 3px;
-  background: var(--orca-popover, var(--orca-background, #1e1e1e)); color: var(--fg); border: 1px solid var(--line); border-radius: var(--orca-radius, 4px);
-  box-shadow: 0 4px 12px rgba(0,0,0,.3); }
-.history-item { padding: 3px 8px; border-radius: 3px; cursor: default; white-space: pre; overflow: hidden; text-overflow: ellipsis;
-  font-family: var(--font); font-size: var(--size); }
-.history-item:hover, .history-item.selected { background: var(--orca-accent, rgba(127,127,127,.2)); }
-/* Tooltips (editor/tooltip.ts). */
-.tip { position: fixed; z-index: 30; max-width: min(360px, calc(100vw - 8px)); padding: 3px 8px; border-radius: var(--orca-radius, 4px);
-  background: var(--fg); color: var(--orca-background, #1e1e1e); font: 11px/1.4 var(--orca-font-sans, system-ui, sans-serif);
-  pointer-events: none; opacity: 0; }
-.tip.in { opacity: 1; transition: opacity .12s; }
-#query { flex: 1; min-width: 0; padding: 5px 8px; color: var(--fg); background: var(--orca-input, transparent);
-  border: 1px solid var(--line); border-radius: var(--orca-radius, 4px); outline: none;
-  font-family: var(--font); font-size: var(--size); }
-#query:focus { border-color: var(--orca-ring, #007fd4); }
-/* Header zone: #modes (Cc, W, .*) beside the field and #mask below it are filled by later tickets. */
-#modes, #mask { display: flex; align-items: center; gap: 2px; }
-#modes:empty, #mask:empty { display: none; }
-#modes { margin-left: 6px; gap: 2px; }
-.mode { min-width: 28px; padding: 4px 6px; color: var(--muted); background: transparent; border: 1px solid transparent;
-  border-radius: var(--orca-radius, 4px); cursor: pointer; font: 12px/1.2 var(--font); }
-.mode:hover { background: var(--orca-accent, rgba(127,127,127,.12)); color: var(--fg); }
-.mode[aria-pressed="true"] { color: var(--fg); border-color: var(--orca-ring, #007fd4); background: var(--orca-accent, rgba(127,127,127,.18)); }
-.mode:focus-visible { outline: 1px solid var(--orca-ring, #007fd4); }
-#mask { padding: 6px 14px 0; gap: 8px; }
-.mask-check { display: flex; align-items: center; gap: 5px; flex: none; color: var(--muted); cursor: pointer; }
-.mask-check input { margin: 0; accent-color: var(--orca-primary, #007fd4); }
-.mask-box { position: relative; display: flex; flex: 1; min-width: 0; }
-.mask-field { flex: 1; min-width: 0; padding: 3px 26px 3px 8px; color: var(--fg); background: var(--orca-input, transparent);
-  border: 1px solid var(--line); border-radius: var(--orca-radius, 4px); outline: none; font-family: var(--font); font-size: var(--size); }
-.mask-field:focus { border-color: var(--orca-ring, #007fd4); }
-.mask-field:disabled { opacity: .5; }
-.mask-toggle { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 24px; display: flex; align-items: center; justify-content: center;
-  padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
-.mask-toggle:hover { color: var(--fg); background: var(--orca-accent, rgba(127,127,127,.12)); }
-.mask-menu { position: absolute; z-index: 10; top: 100%; left: 0; right: 0; margin-top: 2px; max-height: 240px; overflow: auto; padding: 3px;
-  background: var(--orca-popover, var(--orca-background, #1e1e1e)); color: var(--fg); border: 1px solid var(--line); border-radius: var(--orca-radius, 4px);
-  box-shadow: 0 4px 12px rgba(0,0,0,.3); }
-.mask-item { padding: 3px 8px; border-radius: 3px; cursor: default; font-family: var(--font); font-size: var(--size); }
-.mask-item:hover { background: var(--orca-accent, rgba(127,127,127,.2)); }
-/* List zone (editor/results-list.ts). */
-#status { padding: 8px 14px 4px; color: var(--muted); }
-#status:empty { display: none; }
-#status.err { color: var(--orca-destructive, #f14c4c); }
-#list { flex: 3; min-height: 0; overflow: auto; border-top: 1px solid var(--line); }
-.row { display: flex; align-items: baseline; gap: 12px; padding: 1px 14px; cursor: default; white-space: pre;
-  font-family: var(--font); font-size: var(--size); line-height: var(--lh); font-weight: var(--font-weight, normal);
+body { background: var(--orca-card, var(--orca-background, #1b1b1b)); color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
+  font: 13px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 1px solid var(--orca-ring, var(--primary)); outline-offset: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tipo de archivo icons: the type's colour per theme. */
+.ft { width: 16px; height: 16px; display: grid; place-items: center; flex: none; color: var(--ft-dark, var(--muted)); }
+html.light .ft { color: var(--ft-light, var(--muted)); }
+
+/* Top: the consulta field and the status line. */
+.top { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.sbox { position: relative; height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 9px; min-width: 0;
+  background: color-mix(in srgb, var(--fg) 4%, transparent); border: 1px solid var(--orca-input, var(--line)); border-radius: var(--radius);
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease; }
+.sbox:hover { border-color: color-mix(in srgb, var(--fg) 22%, transparent); }
+.sbox:focus-within { border-color: var(--orca-ring, var(--primary)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--orca-ring, var(--primary)) 22%, transparent); }
+.sico { color: var(--muted); display: grid; place-items: center; flex: none; margin-right: 2px; }
+#query { flex: 1; min-width: 40px; height: 100%; padding: 0; color: var(--fg); background: none; border: 0; outline: none; font: 13px var(--sans); }
+#query::placeholder { color: var(--muted); }
+.modes { display: flex; align-items: center; gap: 1px; flex: none; }
+.mode { width: 24px; height: 22px; padding: 0; display: grid; place-items: center; color: var(--muted); background: none; border: 0;
+  border-radius: 5px; cursor: pointer; font: 600 11px var(--orca-font-mono, monospace);
+  transition: background-color var(--fast) ease, color var(--fast) ease; }
+.mode:hover { background: var(--hover); color: var(--fg); }
+.mode:active { background: var(--press); }
+.mode[aria-pressed="true"] { color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.vsep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; flex: none; }
+/* The selector de tipos (editor/type-picker.ts), at the end of the field. */
+.picker { height: 24px; max-width: 45%; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 0 4px 0 6px; flex: none;
+  background: none; border: 0; border-radius: 5px; cursor: pointer; font-size: 12px; color: var(--fg);
+  transition: background-color var(--fast) ease, color var(--fast) ease; }
+.picker:hover, .picker[aria-expanded="true"] { background: var(--hover); }
+.picker .pt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 500; }
+.picker .pmore { font-size: 11px; color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); border-radius: 999px; padding: 0 5px; flex: none; }
+.picker .pchev { color: var(--muted); }
+/* A filter is active (also from another workspace): the button stays in the primary colour. */
+.picker.on { color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.picker.on:hover, .picker.on[aria-expanded="true"] { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.picker.on .pchev { color: var(--primary); }
+
+/* Status line (editor/status.ts). */
+.status { height: 24px; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 12px; padding-left: 2px; }
+.status b { color: var(--fg); font-weight: 600; }
+.status .st-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.status .st-text.err { color: var(--orca-destructive, #e5534b); white-space: normal; }
+.status .st-filter { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; color: var(--primary); }
+.status .st-busy { display: flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+.status [hidden] { display: none; }
+.spin { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1.5px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-top-color: var(--primary); animation: spin .8s linear infinite; }
+.status .grow { flex: 1; }
+.tb { width: 24px; height: 24px; border: 0; background: none; border-radius: 6px; display: grid; place-items: center; flex: none;
+  color: var(--muted); cursor: pointer; transition: background-color var(--fast) ease, color var(--fast) ease; }
+.tb:hover { background: var(--hover); color: var(--fg); }
+.tb:active { background: var(--press); }
+.tb:disabled { opacity: .4; cursor: default; background: none; color: var(--muted); }
+
+/* Results tree (editor/results-tree.ts): Orca explorer rows. */
+.list { flex: 3; min-height: 0; overflow: auto; padding: 4px 0; outline: none; user-select: none;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 22%, transparent) transparent; }
+.row { height: var(--row-h); display: flex; align-items: center; gap: 4px; padding: 0 10px 0 6px; white-space: nowrap; min-width: 0;
+  cursor: default; overflow: hidden; transition: background-color var(--fast) ease; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--sel); }
+.chev { width: 16px; height: 16px; display: grid; place-items: center; color: var(--muted); flex: none; }
+.chev svg { transition: transform var(--med) var(--ease); }
+.chev.open svg { transform: rotate(90deg); }
+.row.file .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; font-weight: 500; }
+.row.file .hint { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; padding-left: 4px; }
+.count { font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 999px;
+  padding: 0 7px; line-height: 17px; flex: none; }
+.row.match { padding-left: 26px; font-family: var(--mono); font-size: var(--size); font-weight: var(--font-weight, normal);
   font-variant-ligatures: var(--ligatures, normal); }
-.row:hover { background: var(--orca-accent, rgba(127,127,127,.12)); }
-.row.selected { background: var(--orca-selection, rgba(60,130,246,.28)); }
-.row .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.row mark { color: inherit; background: var(--orca-find-match, rgba(234,179,8,.35)); border-radius: 2px; }
-.row .loc { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted);
-  font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
-.row .folder { margin-right: 6px; }
-.row .folder:empty { display: none; }
-.row .name { color: var(--fg); }
-.row .line::before { content: ':'; }
-/* Preview zone (editor/preview.ts). */
-#preview { flex: 2; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-#preview[hidden] { display: none; }
-.pv-title { padding: 4px 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
-.pv-name { color: var(--fg); margin-right: 8px; }
-.pv-body { flex: 1; min-height: 0; overflow: auto; }
+.row.match .ln { flex: none; min-width: 38px; padding-right: 10px; text-align: right; color: var(--muted); font-size: .92em; }
+.row.match .code { overflow: hidden; text-overflow: ellipsis; min-width: 0; white-space: pre; color: color-mix(in srgb, var(--fg) 88%, transparent); }
+mark { color: var(--fg); background: var(--hit); border-radius: 3px; }
+.empty-state { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 12px; }
+/* New rows, and a file's rows when it expands or collapses. */
+.row.enter { animation: row-in var(--med) var(--ease) both; animation-delay: calc(var(--i, 0) * 12ms); }
+.row.leave { animation: row-out 110ms ease-in both; pointer-events: none; }
+@keyframes row-in { from { opacity: 0; height: 0; transform: translateY(-4px); } }
+@keyframes row-out { to { opacity: 0; height: 0; transform: translateY(-3px); } }
+
+/* Vista previa (editor/preview.ts): the editor's background under its own header. */
+.pv { flex: 2; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--orca-background, #161616); }
+.pv[hidden] { display: none; }
+.pv-h { height: 30px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; min-width: 0; font-size: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.pv-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.pv-where { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
+.btn { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; flex: none; cursor: pointer;
+  font-size: 12px; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent);
+  transition: background-color var(--fast) ease; }
+.btn:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.btn:active { background: color-mix(in srgb, var(--primary) 28%, transparent); }
+.pv-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 0;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 22%, transparent) transparent; }
 .pv-lines { min-width: max-content; }
-.pline { display: flex; white-space: pre; font-family: var(--font); font-size: var(--size); line-height: var(--lh);
+.pline { display: flex; white-space: pre; font-family: var(--mono); font-size: var(--size); line-height: var(--lh);
   font-weight: var(--font-weight, normal); font-variant-ligatures: var(--ligatures, normal); }
-.pnum { flex: none; min-width: 5ch; padding: 0 10px 0 14px; text-align: right; color: var(--muted); user-select: none; }
+.pnum { flex: none; min-width: 5ch; padding: 0 12px 0 14px; text-align: right; color: color-mix(in srgb, var(--muted) 75%, transparent); user-select: none; }
 .ptext { padding-right: 14px; }
-.pline.hit { background: var(--orca-find-match, rgba(234,179,8,.22)); }
+.pline.hit { background: var(--hit-line); }
 .pline.hit .pnum { color: var(--fg); }
-.pv-notice { padding: 8px 14px; color: var(--muted); font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+.pv-notice { padding: 8px 14px; color: var(--muted); font: 12px/1.4 var(--sans); }
+
+/* Menus: the selector de tipos (.picker-menu), the history of consultas and
+   the Ctrl+click Destinos. Orca's context menu. */
+.menu, .history-menu, .targets { background: var(--orca-popover, #232323); color: var(--orca-popover-foreground, var(--fg));
+  border: 1px solid var(--line); border-radius: 10px; padding: 4px; outline: none;
+  box-shadow: 0 12px 32px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.2); font-size: 13px;
+  animation: menu-in var(--fast) var(--ease); }
+@keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
+.menu { position: fixed; z-index: 50; width: min(320px, calc(100vw - 8px)); overflow: auto; transform-origin: top right;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 22%, transparent) transparent; }
+.mi { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; cursor: default; white-space: nowrap; min-width: 0; }
+.mi.hot { background: var(--orca-accent, #2b2d31); color: var(--orca-accent-foreground, var(--fg)); }
+.mi.dim { opacity: .45; }
+.mi .mico { width: 16px; height: 16px; display: grid; place-items: center; flex: none; color: var(--muted); }
+.mi[aria-checked="true"] .mico { color: var(--primary); }
+.mi .ml { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.mi .ext { color: var(--muted); font: 11px var(--orca-font-mono, monospace); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+.mi .mc { color: var(--muted); font-size: 11.5px; flex: none; margin-left: auto; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.mi .recent { font: 12px var(--orca-font-mono, monospace); }
+.mlab { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.msep { height: 1px; background: var(--line); margin: 4px 6px; }
+.mi.custom { height: auto; min-height: 28px; flex-wrap: wrap; padding-top: 3px; padding-bottom: 5px; row-gap: 4px; }
+.mfield { flex: 1 0 100%; height: 26px; padding: 0 8px; margin-left: 24px; max-width: calc(100% - 24px); color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 4%, transparent); border: 1px solid var(--orca-input, var(--line)); border-radius: 6px; outline: none;
+  font: 12px var(--orca-font-mono, monospace); transition: border-color var(--fast) ease; }
+.mfield:focus { border-color: var(--orca-ring, var(--primary)); }
+.mfield::placeholder { color: var(--muted); }
+/* History of consultas (editor/header.ts): under the field, Alt+↓. */
+.history-menu { position: absolute; z-index: 10; top: 100%; left: 0; right: 0; margin-top: 4px; max-height: 240px; overflow: auto; transform-origin: top left; }
+.history-menu[hidden] { display: none; }
+.history-item { height: 26px; line-height: 26px; padding: 0 8px; border-radius: 6px; cursor: default; white-space: pre; overflow: hidden; text-overflow: ellipsis;
+  font: 12px/26px var(--orca-font-mono, monospace); }
+.history-item:hover, .history-item.selected { background: var(--orca-accent, #2b2d31); color: var(--orca-accent-foreground, var(--fg)); }
+
 /* Ctrl+click Destinos (editor/targets.ts). */
-::highlight(target-link) { color: var(--orca-primary, #3794ff); text-decoration: underline; }
+::highlight(target-link) { color: var(--primary); text-decoration: underline; }
 .pv-lines.target-hover { cursor: pointer; }
-.targets, .target-notice { position: fixed; z-index: 20; max-width: min(560px, calc(100vw - 8px));
-  background: var(--orca-popover, var(--orca-background, #1e1e1e)); color: var(--fg); border: 1px solid var(--line);
-  border-radius: var(--orca-radius, 4px); box-shadow: 0 4px 12px rgba(0,0,0,.3); }
-.targets { max-height: 240px; overflow: auto; padding: 3px; }
-.target-item { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 3px; cursor: default; white-space: nowrap; }
-.target-item.selected { background: var(--orca-accent, rgba(127,127,127,.2)); }
-.target-item .name { font-family: var(--font); font-size: var(--size); }
-.target-item .folder { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-.target-notice { padding: 5px 10px; color: var(--muted); pointer-events: none; }
+.targets, .target-notice { position: fixed; z-index: 20; max-width: min(560px, calc(100vw - 8px)); }
+.targets { max-height: 240px; overflow: auto; }
+.target-item { display: flex; align-items: baseline; gap: 8px; height: 26px; line-height: 26px; padding: 0 8px; border-radius: 6px; cursor: default; white-space: nowrap; }
+.target-item.selected { background: var(--orca-accent, #2b2d31); color: var(--orca-accent-foreground, var(--fg)); }
+.target-item .name { font-family: var(--mono); font-size: var(--size); }
+.target-item .folder { color: var(--muted); overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.target-notice { padding: 5px 10px; color: var(--muted); pointer-events: none; font-size: 12px; background: var(--orca-popover, #232323);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+
+/* Tooltips (editor/tooltip.ts): Orca's light pill. */
+.tip { position: fixed; z-index: 60; pointer-events: none; max-width: min(320px, calc(100vw - 8px));
+  background: var(--fg); color: var(--orca-background, #161616); border-radius: 7px; padding: 4px 9px;
+  font: 12px/1.35 var(--sans); white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.tip[hidden] { display: none; }
+.tip.in { animation: tip-in 100ms ease-out; }
+.tip[data-side="above"].in { animation-name: tip-in-above; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(-2px); } }
+@keyframes tip-in-above { from { opacity: 0; transform: translateY(2px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .row, .tb, .mode, .picker, .btn, .sbox, .mfield, .chev svg { transition: none; }
+  .row.enter, .row.leave, .menu, .history-menu, .targets, .tip.in { animation: none; }
+  .spin { animation-duration: 2.4s; }
+}
 </style>
 </head>
 <body>
-<header>
-<div class="bar"><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="Buscar en archivos" aria-label="Consulta" /><div id="modes"></div></div>
-<div id="mask"></div>
+<header class="top">
+  <div class="sbox" id="sbox">
+    <span class="sico" data-icon="search" data-size="14"></span>
+    <input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="Buscar en archivos" aria-label="Consulta" />
+    <div class="modes" id="modes"></div>
+    <span class="vsep"></span>
+    <button class="picker" id="picker" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+  </div>
+  <div class="status" id="status">
+    <span class="st-text" id="status-text" role="status" aria-live="polite"></span>
+    <span class="st-filter" id="status-filter" hidden></span>
+    <span class="st-busy" id="status-busy" hidden><span class="spin"></span>Buscando…</span>
+    <span class="grow"></span>
+    <button class="tb" id="expand" type="button" title="Expandir todo" data-icon="chevrons-up-down" data-size="14" disabled></button>
+    <button class="tb" id="collapse" type="button" title="Contraer todo" data-icon="chevrons-down-up" data-size="14" disabled></button>
+  </div>
 </header>
-<div id="status" role="status" aria-live="polite"></div>
-<div id="list" role="listbox" aria-label="Coincidencias"></div>
-<div id="preview" hidden aria-label="Vista previa"></div>
+<div class="list" id="list" role="tree" tabindex="0" aria-label="Coincidencias"></div>
+<section class="pv" id="preview" hidden aria-label="Vista previa"></section>
 <script type="module" src="./search.ts"></script>
 </body>
 </html>

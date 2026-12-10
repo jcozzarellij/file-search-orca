@@ -1,7 +1,8 @@
 // The Vista previa zone: the file of the selected coincidencia under the list,
 // with line numbers, its line highlighted and centred, and more lines loaded
-// while scrolling (window logic in src/shared/preview-window.ts). Double click
-// on a line opens the file there.
+// while scrolling (window logic in src/shared/preview-window.ts). Its header
+// shows the file's icon, name, folder and line, and «Abrir» (as Enter opens
+// the coincidencia). Double click on a line opens the file there.
 //
 // For Ctrl+click (#10): every line is `div.pline[data-line]` holding
 // `span.pnum` (the number) and `span.ptext` with ONE text node of the line's
@@ -20,7 +21,9 @@ import {
   type Direction,
   type PreviewWindow
 } from '../src/shared/preview-window.ts'
+import { fileLook } from '../src/shared/file-types.ts'
 import { failureText, request } from './bridge.ts'
+import { fileIcon, iconMarkup } from './icons.ts'
 
 export type Position = { path: string; line: number; column: number }
 
@@ -35,7 +38,16 @@ export type Preview = {
 
 export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void): Preview {
   const title = document.createElement('div')
-  title.className = 'pv-title'
+  title.className = 'pv-h'
+  const openButton = document.createElement('button')
+  openButton.type = 'button'
+  openButton.className = 'btn'
+  openButton.title = 'Abrir en el editor (Enter)'
+  openButton.innerHTML = iconMarkup('external-link', 12) // static markup
+  openButton.append('Abrir')
+  openButton.addEventListener('click', () => {
+    if (path) onOpen({ path, line: hitLine, column: hitColumn })
+  })
   const body = document.createElement('div')
   body.className = 'pv-body'
   const lines = document.createElement('div')
@@ -45,6 +57,7 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
 
   let path = ''
   let hitLine = 0
+  let hitColumn = 1
   let win: PreviewWindow | null = null
   let controller: AbortController | null = null
   let loading = false
@@ -145,20 +158,24 @@ export function previewZone(root: HTMLElement, onOpen: (pos: Position) => void):
     positionAt,
     show(match) {
       if (!match) return clear()
-      if (match.path === path && match.line === hitLine) return
+      if (match.path === path && match.line === hitLine) {
+        hitColumn = match.column
+        return
+      }
       clear()
       root.hidden = false
       path = match.path
       hitLine = match.line
+      hitColumn = match.column
       const where = splitPath(match.path)
       const name = document.createElement('span')
       name.className = 'pv-name'
       name.textContent = where.name
+      name.title = match.path
       const folder = document.createElement('span')
-      folder.className = 'pv-folder'
-      folder.textContent = where.dir
-      title.title = match.path
-      title.append(name, folder)
+      folder.className = 'pv-where'
+      folder.textContent = where.dir ? `${where.dir} · línea ${match.line}` : `línea ${match.line}`
+      title.append(fileIcon(fileLook(match.path)), name, folder, openButton)
 
       const mine = generation
       controller = new AbortController()

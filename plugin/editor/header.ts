@@ -1,7 +1,7 @@
-// The header zone of the search tab: the consulta field. Each keystroke feeds
-// the live search, which waits briefly and cancels the previous search. The
-// mode buttons (Cc, W, .*, #6) go in `#modes` beside the field and the
-// máscara de archivos (#7) in `#mask`; each calls `live.set(...)` with its part.
+// The consulta field of the search tab. Each keystroke feeds the live search,
+// which waits briefly and cancels the previous search. Inside the field, after
+// the text: the Modos (Aa / ab / .*) in `#modes`, then the selector de tipos
+// (editor/type-picker.ts); each calls `live.set(...)` with its part.
 import type { LiveSearch } from '../src/shared/live-search.ts'
 import { closedHistory, historyKey, type HistoryMenu } from '../src/shared/history-menu.ts'
 import { loadPrefs, rememberQuery, saveLastQuery, saveModes, type Modes, type PrefsStorage } from '../src/shared/search-prefs.ts'
@@ -14,13 +14,13 @@ export type QueryField = {
 }
 
 const MODE_BUTTONS: { key: keyof Modes; label: string; title: string }[] = [
-  { key: 'caseSensitive', label: 'Cc', title: 'Distinguir mayúsculas' },
-  { key: 'wholeWord', label: 'W', title: 'Palabra completa' },
+  { key: 'caseSensitive', label: 'Aa', title: 'Distinguir mayúsculas' },
+  { key: 'wholeWord', label: 'ab', title: 'Palabra completa' },
   { key: 'regex', label: '.*', title: 'Expresión regular' }
 ]
 
 /**
- * The Cc / W / .* toggle buttons in `#modes`, and the history of consultas
+ * The Aa / ab / .* toggle buttons (Cc, W and regex) in `#modes`, and the history of consultas
  * under the field. Modes and history live in orca.storage, so they outlive the
  * tab and Orca; each change searches again.
  */

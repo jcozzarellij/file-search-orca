@@ -10,7 +10,7 @@ const WARM_MS = 300
 const GAP = 6
 const MARGIN = 4
 /** The tab's menus and lists: while one is open no tooltip shows. */
-const OPEN_MENUS = '.mask-menu:not([hidden]), .history-menu:not([hidden]), .targets'
+const OPEN_MENUS = '.picker-menu, .history-menu:not([hidden]), .targets'
 
 let tip: HTMLDivElement | null = null
 let owner: HTMLElement | null = null
