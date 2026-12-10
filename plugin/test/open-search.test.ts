@@ -80,7 +80,7 @@ test('a remote workspace answers with a notice and opens nothing', async () => {
   }
 })
 
-test('the selected text becomes the consulta; without it the previous consulta stays', async () => {
+test('the selected text becomes the consulta; without it the document carries none, so the open tab keeps its own', async () => {
   const repo = makeRepo()
   fakeCli()
   const { worker } = await mountOn(repo.dir)
@@ -91,8 +91,8 @@ test('the selected text becomes the consulta; without it the previous consulta s
     assert.equal(first.query, 'profesor/ listado')
     await worker.command(COMMAND)
     const second = readDoc(repo.dir, rel)
-    assert.equal(second.query, 'profesor/ listado')
-    assert.notEqual(second.openedAt, undefined)
+    assert.equal(second.query, '')
+    assert.ok(second.openedAt >= first.openedAt)
   } finally {
     await worker.deactivate()
   }

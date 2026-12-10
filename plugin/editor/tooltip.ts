@@ -2,13 +2,15 @@
 // when there is no room), after a short hover delay, kept inside the frame.
 // Any element with a `title` gets one: the title moves to `data-tip` on first
 // hover so the browser's native tooltip never shows as well. Styles live in
-// index.html (.tip).
+// search.html (.tip).
 
 const DELAY_MS = 450
 /** Moving between controls while a tip is shown shows the next one at once, as Orca does. */
 const WARM_MS = 300
 const GAP = 6
 const MARGIN = 4
+/** The tab's menus and lists: while one is open no tooltip shows. */
+const OPEN_MENUS = '.mask-menu:not([hidden]), .history-menu:not([hidden]), .targets'
 
 let tip: HTMLDivElement | null = null
 let owner: HTMLElement | null = null
@@ -47,10 +49,12 @@ function show(n: HTMLElement): void {
   t.hidden = false
   t.classList.remove('in')
   const a = n.getBoundingClientRect()
-  const r = t.getBoundingClientRect()
-  const below = a.bottom + GAP + r.height <= innerHeight - MARGIN
-  const top = below ? a.bottom + GAP : Math.max(MARGIN, a.top - GAP - r.height)
-  const left = Math.max(MARGIN, Math.min(a.left + a.width / 2 - r.width / 2, innerWidth - r.width - MARGIN))
+  // Layout size, not getBoundingClientRect: mid entry animation that one is scaled.
+  const width = t.offsetWidth
+  const height = t.offsetHeight
+  const below = a.bottom + GAP + height <= innerHeight - MARGIN
+  const top = below ? a.bottom + GAP : Math.max(MARGIN, a.top - GAP - height)
+  const left = Math.max(MARGIN, Math.min(a.left + a.width / 2 - width / 2, innerWidth - width - MARGIN))
   t.style.top = `${top}px`
   t.style.left = `${left}px`
   t.dataset.side = below ? 'below' : 'above'
@@ -73,7 +77,7 @@ document.addEventListener('mouseover', (e) => {
   owner = n
   timer = window.setTimeout(() => {
     // A menu or dialog open since the pointer arrived owns the screen.
-    if (owner === n && n.isConnected && !document.querySelector('.menu, dialog[open]')) show(n)
+    if (owner === n && n.isConnected && !document.querySelector(OPEN_MENUS)) show(n)
   }, Date.now() < warmUntil ? 0 : DELAY_MS)
 })
 document.addEventListener('mousedown', hideTooltip, true)

@@ -1,11 +1,11 @@
 // `resolveTarget`: the Destinos of a token under Ctrl+click in the Vista
-// previa. One resolver per token kind; `path` lives here, `symbol` (#11) joins
-// RESOLVERS with its own function. Workspace files are listed with
-// `rg --files` (respecting .gitignore, without the search document's folder).
+// previa. One resolver per token kind; `path` lives here, `symbol` in
+// symbols.ts. Workspace files are listed with `rg --files` (listFiles in
+// ripgrep.ts: hidden files too, respecting .gitignore, without `.git` nor the
+// search document's folder).
 import type { HandlerContext } from './handlers.ts'
-import { runRipgrep } from './ripgrep.ts'
+import { listFiles } from './ripgrep.ts'
 import { resolveSymbol } from './symbols.ts'
-import { GIT_DOCUMENT_FOLDER, HIDDEN_DOCUMENT_FOLDER } from './search-location.ts'
 import { TARGETS_LIMIT } from './shared/protocol.ts'
 import type { ResolveTargetInput, ResolveTargetResult, Target } from './shared/protocol.ts'
 
@@ -13,31 +13,6 @@ import type { ResolveTargetInput, ResolveTargetResult, Target } from './shared/p
 export type ResolveRequest = { root: string; text: string; from: string | null; signal: AbortSignal }
 
 type Resolver = (req: ResolveRequest) => Promise<ResolveTargetResult>
-
-/**
- * The workspace files (relative, with `/`), as `rg --files` lists them. `globs`
- * narrows the list (`*.py`). Fails as `{ ok: false }` when rg cannot run.
- */
-export async function listFiles(
-  root: string,
-  signal: AbortSignal,
-  globs: string[] = []
-): Promise<{ ok: true; files: string[] } | { ok: false; error: string }> {
-  const args = ['--files', '--no-config', '--no-messages']
-  for (const glob of globs) args.push('--glob', glob)
-  args.push('--glob', `!/${HIDDEN_DOCUMENT_FOLDER}/`, '--glob', `!/${GIT_DOCUMENT_FOLDER}/`, '--', '.')
-  const res = await runRipgrep({ args, cwd: root, signal })
-  // 1 = no files at all (an empty workspace); 2 with output = some folder could not be read.
-  if (res.code !== 0 && res.code !== 1 && !(res.code === 2 && res.stdout)) {
-    const first = res.stderr.trim().split(/\r?\n/)[0] || `código ${res.code}`
-    return { ok: false, error: first.startsWith('No se encontró') ? first : `ripgrep: ${first}` }
-  }
-  const files = res.stdout
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''))
-  return { ok: true, files }
-}
 
 /** `./a\b.html`, `/a/b.html` -> `a/b.html`; null for an empty path or one that climbs (`..`). */
 function normalPath(text: string): string | null {

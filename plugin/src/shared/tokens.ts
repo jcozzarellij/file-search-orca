@@ -18,9 +18,6 @@ export type Token = {
 
 const QUOTES = `'"`
 
-function isPathChar(c: string | undefined): boolean {
-  return c !== undefined && !QUOTES.includes(c) && !/\s/.test(c)
-}
 
 /**
  * Looks like a file path: an extension starting with a letter, and either a
@@ -34,23 +31,35 @@ export function looksLikePath(text: string): boolean {
   return s.includes('/') || name.split('.').length === 2
 }
 
-/** The quoted string around offset `at` (between characters), as [start, end) of its content. */
+/**
+ * The quoted string around offset `at` (between characters), as [start, end)
+ * of its content: the nearest quotes on both sides, of the same kind, the left
+ * one opening a string (an even number of that quote before it). Spaces may be
+ * inside (`'mis docs/año 1.html'`); the code between two strings
+ * (`'a.html' + obj.html + 'b.html'`) is no string.
+ */
 function quotedAt(line: string, at: number): [number, number] | null {
   let start = at
-  while (isPathChar(line[start - 1])) start--
+  while (start > 0 && !QUOTES.includes(line[start - 1])) start--
   let end = at
-  while (isPathChar(line[end])) end++
+  while (end < line.length && !QUOTES.includes(line[end])) end++
   const open = line[start - 1]
-  if (start === end || open === undefined || !QUOTES.includes(open) || line[end] !== open) return null
-  return [start, end]
+  if (start === end || open === undefined || line[end] !== open) return null
+  const before = line.slice(0, start - 1).split(open).length - 1
+  return before % 2 === 0 ? [start, end] : null
+}
+
+/** Python symbols are Destinos only in the Vista previa of a `.py` file; elsewhere only paths. */
+export function symbolsIn(path: string): boolean {
+  return /\.py$/i.test(path)
 }
 
 /**
  * The token under `column` (1-based, as the Vista previa's positions: the
  * caret before the character at column - 1), or null when the cursor is not on
- * one.
+ * one. With `symbols: false` (a file that is not Python) only paths count.
  */
-export function tokenAt(line: string, column: number): Token | null {
+export function tokenAt(line: string, column: number, options: { symbols?: boolean } = {}): Token | null {
   const at = column - 1
   if (!Number.isInteger(at) || at < 0 || at > line.length) return null
   const quoted = quotedAt(line, at)
@@ -58,7 +67,7 @@ export function tokenAt(line: string, column: number): Token | null {
     const text = line.slice(quoted[0], quoted[1])
     return looksLikePath(text) ? { kind: 'path', text, start: quoted[0], end: quoted[1] } : null
   }
-  return identifierAt(line, at)
+  return options.symbols === false ? null : identifierAt(line, at)
 }
 
 const IDENT = /[\p{L}\p{N}_]/u

@@ -73,6 +73,25 @@ test('files ignored by .gitignore are not searched', async () => {
   assert.deepEqual(res.matches.map((m: any) => m.path), ['app.py'])
 })
 
+test('hidden files and folders are searched, but never .git nor what .gitignore leaves out', async () => {
+  const repo = makeRepo({
+    '.gitignore': '.venv/\n',
+    '.github/workflows/ci.yml': 'run: aguja\n',
+    '.env.example': 'AGUJA=1\n',
+    '.venv/lib/site.py': 'aguja\n',
+    'app.py': 'aguja = 1\n'
+  })
+  writeFileSync(join(repo.dir, '.git', 'description'), 'aguja\n')
+  const wt = makeWorktree(repo)
+  for (const dir of [repo.dir, wt.dir]) {
+    const res = await search(dir, { query: 'aguja' })
+    assert.deepEqual(res.matches.map((m: any) => m.path), ['.env.example', '.github/workflows/ci.yml', 'app.py'], dir)
+  }
+  // The linked worktree's `.git` is a file (`gitdir: …`): it is no coincidencia either.
+  const gitdir = await search(wt.dir, { query: 'gitdir' })
+  assert.deepEqual(gitdir.matches, [])
+})
+
 test('binary files are skipped', async () => {
   const folder = makeFolder({ 'texto.txt': 'aguja\n' })
   writeFileSync(join(folder.dir, 'imagen.bin'), Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from('aguja\n')]))

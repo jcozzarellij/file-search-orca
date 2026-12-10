@@ -37,11 +37,23 @@ export function readSearchDocument(text: string): SearchDocument | null {
 }
 
 /**
- * The document to write on Ctrl+Shift+F: the previous one's consulta, modes and
- * mask, with `query` (selected text) as consulta when given. `openedAt` changes
- * on every open, so an open tab always gets a new document and takes the focus.
+ * The document to write on Ctrl+Shift+F: the previous one's modes and mask,
+ * with `query` (selected text) as consulta when given, else none: the last
+ * consulta lives in orca.storage (search-prefs.ts) and the open tab keeps what
+ * its field holds. `openedAt` changes on every open, so an open tab always gets
+ * a new document and takes the focus.
  */
 export function initialSearchDocument(previous: SearchDocument | null, query: string | undefined, openedAt: number): SearchDocument {
   const base = previous ?? { ...DEFAULT_DOCUMENT, openedAt: 0 }
-  return { ...base, query: query && query.trim() ? query : base.query, openedAt }
+  return { ...base, query: query && query.trim() ? query : '', openedAt }
+}
+
+/**
+ * The consulta the tab puts in its field when a search document arrives: the
+ * selected text the document carries; else, on the tab's first document, the
+ * last consulta (shown selected); else null: the field keeps what it holds.
+ */
+export function queryOnOpen(doc: Pick<SearchDocument, 'query'>, tab: { firstOpen: boolean; lastQuery: string }): string | null {
+  if (doc.query.trim()) return doc.query
+  return tab.firstOpen ? tab.lastQuery : null
 }

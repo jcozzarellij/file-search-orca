@@ -10,7 +10,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Approving the plugin lists "Runs "Buscar en archivos" instead of Orca's own sidebar.search.toggle".
 - [ ] ⏳ Ctrl+Shift+F opens the "Buscar" tab (`Buscar.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
 - [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
-- [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again.
+- [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
 - [ ] ⏳ Esc closes the tab; so does the tab's ×.
 - [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
 - [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
@@ -24,18 +24,18 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ A consulta with more than 1000 coincidencias (e.g. `import`) shows "1000+ coincidencias en …" and Orca stays responsive.
 - [ ] ⏳ A consulta with no coincidencias shows "Sin coincidencias".
 - [ ] ⏳ Rows: the line without its indentation, every hit highlighted (readable in light and dark), and on the right folder, file name and `:line`; a minified file shows a trimmed line with `…`.
-- [ ] ⏳ Files in `.gitignore` (`node_modules`, `venv`), binaries and the search document never appear; paths with spaces, tildes and ñ show right.
+- [ ] ⏳ Files in `.gitignore` (`node_modules`, `venv`), binaries, anything under `.git` and the search document never appear; hidden files that git tracks (`.github/workflows/*.yml`, `.env.example`) do; paths with spaces, tildes and ñ show right.
 
 ## Query and modes
 - [ ] ⏳ A search in progress is cancelled by further typing.
 - [ ] ⏳ Cc, W and .* buttons (pressed = active) behave as in PyCharm: `Profesor` vs `profesor`, `profesor` not finding `profesores`, `render\(.*listado`; without .* `a.b(` is literal.
 - [ ] ⏳ An invalid regex (`f(` with .*) shows "Expresión regular inválida «f(»: …" in red instead of an empty list.
 - [ ] ⏳ Modes survive closing and reopening the tab and restarting Orca.
-- [ ] ⏳ The field offers the history of consultas (arrow down / click): most recent first, no repeats; it survives a restart.
+- [ ] ⏳ The plain arrows in the field move the selected coincidencia (as in PyCharm). **Alt+↓** opens the history of consultas under the field (most recent first, no repeats; it survives a restart); ↑/↓ move in it, Enter or a click searches that consulta (no file opens), Esc or Alt+↑ closes only the history, typing closes it.
 
 ## File mask (#7)
 - [ ] ⏳ Checkbox, comma lists, `!` exclusions and the dropdown with frequent and recent masks.
-- [ ] ⏳ The dropdown picks a mask with one click (turns the checkbox on and searches); Esc with the menu open closes only the menu.
+- [ ] ⏳ The dropdown picks a mask with one click (turns the checkbox on and searches); Esc with the menu open closes only the menu, also when it was opened with the chevron or with the checkbox off (field disabled).
 - [ ] ⏳ Checkbox, mask text and recents are remembered after closing and reopening the tab and after restarting Orca.
 
 ## Results and preview
@@ -51,7 +51,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ The search document never shows in results or in `git status`.
 
 ## Theme
-- [ ] ⏳ Light and dark themes: colours, dropdowns, dialogs, toasts, tooltips.
+- [ ] ⏳ Light and dark themes: colours, dropdowns (máscaras, history, Destinos), notices, tooltips (a pill below the control, never cut by the frame edge).
 
 ## Vista previa (#9)
 - [ ] ⏳ Debajo de la lista aparece la vista previa del archivo de la coincidencia seleccionada, con nombre y carpeta arriba; sigue a clic y flechas.
@@ -64,10 +64,10 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Con Ctrl pulsado, al pasar el ratón por `'docencia/listado.html'`, `{% static 'css/app.css' %}` o `"/config/settings.py"` en la vista previa, la ruta (sin comillas) se subraya y el cursor es una mano; al soltar Ctrl el subrayado desaparece. Pulsar Ctrl con el ratón quieto también subraya.
 - [ ] ⏳ Ctrl+clic sobre un template, un estático o una ruta desde la raíz abre el archivo en una pestaña de Orca.
 - [ ] ⏳ Una ruta con varios Destinos (`base.html` en varias carpetas `templates/`) muestra una lista pequeña junto al puntero con archivo, `:línea` y carpeta; flechas y Enter o clic abren uno; Esc o un clic fuera cierran solo la lista (la pestaña sigue abierta). La lista cabe en la pestaña cerca de los bordes.
-- [ ] ⏳ Una ruta sin Destino muestra el aviso breve «No se encontró ningún Destino para «…»», que desaparece solo.
+- [ ] ⏳ Una ruta entre comillas con espacios (`'mis docs/año 1.html'`) se subraya entera y abre su archivo. «No se encontró ningún Destino para «…»», que desaparece solo.
 - [ ] ⏳ Doble clic sin Ctrl sigue abriendo la línea; Ctrl+doble clic no abre la línea además del Destino.
 - [ ] ⏳ El subrayado y la lista se leen bien en los temas claro y oscuro.
 
 ## Ctrl+clic en símbolos de Python (#11)
 - [ ] ⏳ Con Ctrl pulsado, un símbolo de Python (`ProfesorView`, `paginador`) en la vista previa de un `.py` se subraya; Ctrl+clic sobre una clase importada (`from docencia.views import ProfesorView`) abre `docencia/views.py` con el cursor en la línea (y columna) del `class ProfesorView`.
-- [ ] ⏳ Un símbolo importado con `as` o con import relativo abre su definición; uno no importado se busca en todos los `.py`: varios Destinos muestran la lista, ninguno muestra el aviso.
+- [ ] ⏳ En la vista previa de un archivo que no es `.py` (un template `.html`, un `.js`), Ctrl + hover no subraya identificadores: solo rutas entre comillas. uno no importado se busca en todos los `.py`: varios Destinos muestran la lista, ninguno muestra el aviso.

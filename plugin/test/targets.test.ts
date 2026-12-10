@@ -1,7 +1,7 @@
 // The `resolveTarget` handler for paths: the real ripgrep (`rg --files`) over a
 // mini Django project in a temp folder.
 import { afterEach, assert, test } from 'orca/testing'
-import { cleanupTemps, makeFolder, mountOn } from './helpers.ts'
+import { cleanupTemps, makeFolder, makeRepo, mountOn } from './helpers.ts'
 
 afterEach(cleanupTemps)
 
@@ -71,4 +71,12 @@ test('a path that exists nowhere, or climbs out of the workspace, gives no Desti
 test('an unknown kind is a failure, not an exception', async () => {
   const res = await resolve(django().dir, { kind: 'otra', text: 'x' })
   assert.equal(res.ok, false)
+})
+
+test('a path in a hidden folder is a Destino, and nothing under .git is', async () => {
+  const repo = makeRepo({ '.github/workflows/ci.yml': 'on: push\n', 'app.py': '' })
+  const res = await resolve(repo.dir, { kind: 'path', text: '.github/workflows/ci.yml' })
+  assert.deepEqual(res, { ok: true, targets: [{ path: '.github/workflows/ci.yml', line: 1, column: 1 }] })
+  assert.deepEqual(await resolve(repo.dir, { kind: 'path', text: 'description' }), { ok: true, targets: [] })
+  assert.deepEqual(await resolve(repo.dir, { kind: 'path', text: '.git/HEAD' }), { ok: true, targets: [] })
 })

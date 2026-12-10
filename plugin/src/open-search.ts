@@ -5,11 +5,12 @@
 // its own search, so failures throw; a workspace that cannot be searched
 // (remote, none focused) answers with a notice instead.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { orcaCli } from './orca-cli.ts'
 import { WorkspaceError, resolveWorkspace } from './workspace.ts'
 import type { HandlerContext } from './handlers.ts'
+import { realRoot } from './root-paths.ts'
 import { ignoredSearchDocumentFolder, searchDocumentFolder } from './search-location.ts'
 import type { CloseSearchResult } from './shared/protocol.ts'
 import { initialSearchDocument, readSearchDocument } from './shared/search-document.ts'
@@ -17,22 +18,15 @@ import { initialSearchDocument, readSearchDocument } from './shared/search-docum
 export const OPEN_SEARCH_COMMAND = 'file-search.open'
 export const SEARCH_DOCUMENT_NAME = 'Buscar.orcasearch'
 
-/** Real absolute form of a folder, so short (8.3) names and links compare equal. */
-function real(dir: string): string {
-  try {
-    return realpathSync.native(dir)
-  } catch {
-    return dir
-  }
-}
 
 function summary(res: { code: number; stdout: string; stderr: string }): string {
   return (res.stderr || res.stdout).trim().split(/\r?\n/)[0] || `exit code ${res.code}`
 }
 
 /**
- * Writes the search document of the workspace (keeping the previous query and
- * modes) and returns its path relative to the workspace root.
+ * Writes the search document of the workspace (keeping the previous modes and
+ * mask; the consulta only when text was selected) and returns its path relative
+ * to the workspace root.
  */
 export function writeSearchDocument(root: string, query?: string): string {
   const rel = `${ignoredSearchDocumentFolder(root)}/${SEARCH_DOCUMENT_NAME}`
@@ -49,7 +43,7 @@ export function writeSearchDocument(root: string, query?: string): string {
  * deleted on disk (to verify live; Ctrl+W and the tab's × always work).
  */
 export async function closeSearchHandler(_input: unknown, ctx: HandlerContext): Promise<CloseSearchResult> {
-  const root = real((await ctx.workspace()).path)
+  const root = realRoot((await ctx.workspace()).path)
   const file = join(root, ...searchDocumentFolder(root).split('/'), SEARCH_DOCUMENT_NAME)
   rmSync(file, { force: true })
   return { ok: true }
@@ -69,7 +63,7 @@ export function registerOpenSearch(orca: OrcaWorkerApi): void {
   async function openSearch(args: unknown, signal: AbortSignal): Promise<string> {
     let root: string
     try {
-      root = real((await resolveWorkspace(orca, null, signal)).path)
+      root = realRoot((await resolveWorkspace(orca, null, signal)).path)
     } catch (err) {
       if (err instanceof WorkspaceError) return err.message
       throw err

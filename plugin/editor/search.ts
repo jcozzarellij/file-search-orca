@@ -8,8 +8,9 @@
 // Built from DOM nodes, never innerHTML with file or search content.
 import type { CloseSearchResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
 import { createLiveSearch } from '../src/shared/live-search.ts'
-import { createSelection } from '../src/shared/selection.ts'
-import { readSearchDocument } from '../src/shared/search-document.ts'
+import { createSelection, type KeyOrigin } from '../src/shared/selection.ts'
+import { queryOnOpen, readSearchDocument } from '../src/shared/search-document.ts'
+import { loadLastQuery } from '../src/shared/search-prefs.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
 import { modesAndHistory, queryField } from './header.ts'
@@ -54,9 +55,9 @@ const live = createLiveSearch({
     }
   }
 })
-const field = queryField(queryInput, live)
+const field = queryField(queryInput, live, orca.storage)
 // Modes and history come from orca.storage (not from the search document).
-void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, live, orca.storage)
+void modesAndHistory(document.getElementById('modes') as HTMLElement, queryInput, field, live, orca.storage)
 const mask = maskZone(document.getElementById('mask') as HTMLDivElement, live)
 
 paintStaticIcons()
@@ -67,15 +68,20 @@ if (orca.host.has('editor.readTypography')) {
 }
 
 // Each Ctrl+Shift+F writes a new document (new `openedAt`), also into an open
-// tab: take its consulta, search it and take the focus again.
+// tab: take the focus again with the field's text selected. A selected text in
+// the document replaces the consulta; the first document of the tab (opened
+// again after Esc) starts with the last consulta.
 let lastOpenedAt = -1
-orca.document?.onDidChange((doc) => {
+const lastQuery = loadLastQuery(orca.storage).catch(() => '')
+orca.document?.onDidChange(async (doc) => {
   if (doc.content.kind !== 'text') return
   const search = readSearchDocument(doc.content.text)
   if (!search || search.openedAt === lastOpenedAt) return
+  const firstOpen = lastOpenedAt === -1
   lastOpenedAt = search.openedAt
-  mask.setMask(search.mask)
-  field.setQuery(search.query)
+  if (firstOpen) mask.setMask(search.mask)
+  const query = queryOnOpen(search, { firstOpen, lastQuery: firstOpen ? await lastQuery : '' })
+  if (query !== null) field.setQuery(query)
   field.focus()
 })
 
@@ -109,8 +115,16 @@ const selection = createSelection({
     }, showFailure)
   }
 })
+/** Arrows and Enter act on the coincidencias only from the consulta field or the list (nothing focused counts). */
+function keyOrigin(target: EventTarget | null): KeyOrigin {
+  if (target === queryInput) return 'field'
+  if (target === document.body || target === document.documentElement || list.element.contains(target as Node)) return 'list'
+  return 'other'
+}
 document.addEventListener('keydown', (e) => {
-  if (selection.handleKey(e)) e.preventDefault()
+  if (selection.handleKey({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, origin: keyOrigin(e.target) })) {
+    e.preventDefault()
+  }
 })
 list.element.addEventListener('click', (e) => selection.click(list.indexAt(e.target)))
 list.element.addEventListener('dblclick', (e) => selection.doubleClick(list.indexAt(e.target)))

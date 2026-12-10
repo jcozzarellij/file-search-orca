@@ -35,6 +35,7 @@ _Avoid_: Preview, visor
 **Destino**:
 El lugar al que lleva un Ctrl+clic en la vista previa: un archivo y una línea, hallado a partir de una ruta de template o estáticos o de un símbolo de Python. Puede haber varios.
 _Avoid_: Target, enlace, definición
+Excepción: el handler `resolveTarget` conserva su nombre, que fija el spec (#1), y con él los identificadores que derivan de ese handler (`Target`, `targets.ts`, `TARGETS_LIMIT`); la interfaz y los comentarios dicen Destino.
 
 **Documento de búsqueda**:
 El archivo `.orcasearch` que el worker escribe en el workspace (dentro de `.git/` o en una carpeta oculta excluida) y que Orca abre en la pestaña de búsqueda. Lleva solo el estado inicial; nunca aparece en los resultados ni en `git status`.
