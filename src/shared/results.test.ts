@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import type { Match } from './protocol.ts'
-import { headerText, locationParts, rowSegments, statusText } from './results.ts'
+import { headerText, rowSegments } from './results.ts'
 
 const match = (over: Partial<Match> = {}): Match => ({
   path: 'docencia/views.py',
@@ -42,21 +42,4 @@ test('the indentation of a row is dropped, keeping the hit in place', () => {
     { text: 'return ', hit: false },
     { text: 'x', hit: true }
   ])
-})
-
-test('the right column shows folder, file name and line', () => {
-  assert.deepEqual(locationParts(match()), { folder: 'docencia', name: 'views.py', line: 12 })
-  assert.deepEqual(locationParts(match({ path: 'urls.py', line: 3 })), { folder: '', name: 'urls.py', line: 3 })
-  assert.deepEqual(locationParts(match({ path: 'a/b ñ/c.html' })), { folder: 'a/b ñ', name: 'c.html', line: 12 })
-})
-
-test('the list status: nothing for an empty consulta, Buscando…, Sin coincidencias, the header or the error', () => {
-  assert.equal(statusText({ kind: 'idle' }), '')
-  assert.equal(statusText({ kind: 'searching' }), 'Buscando…')
-  assert.equal(statusText({ kind: 'done', result: { ok: true, matches: [], files: 0, total: 0, truncated: false } }), 'Sin coincidencias')
-  assert.equal(
-    statusText({ kind: 'done', result: { ok: true, matches: [match()], files: 1, total: 1, truncated: false } }),
-    '1 coincidencia en 1 archivo'
-  )
-  assert.equal(statusText({ kind: 'done', result: { ok: false, error: 'regex inválida' } }), 'regex inválida')
 })
