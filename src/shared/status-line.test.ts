@@ -1,0 +1,69 @@
+import { assert, test } from 'orca/testing'
+import { EMPTY_INPUT, type LiveInput } from './live-search.ts'
+import type { Match, SearchResult } from './protocol.ts'
+import { statusLine } from './status-line.ts'
+
+const m = (path: string, line = 1): Match => ({ path, line, column: 1, text: 'x', ranges: [[0, 1]] })
+const ok = (matches: Match[], truncated = false): SearchResult => ({
+  ok: true,
+  matches,
+  files: new Set(matches.map((x) => x.path)).size,
+  total: matches.length,
+  truncated
+})
+const input = (patch: Partial<LiveInput> = {}): LiveInput => ({ ...EMPTY_INPUT, query: 'x', ...patch })
+
+test('without a consulta the status line is empty', () => {
+  const s = statusLine({ kind: 'idle' }, { ...EMPTY_INPUT }, null)
+  assert.deepEqual(s, { text: '', error: false, busy: false, filter: '', hasRows: false })
+})
+
+test('the base search running shows only the spinner', () => {
+  const s = statusLine({ kind: 'searching' }, input(), null)
+  assert.equal(s.text, '')
+  assert.equal(s.busy, true)
+})
+
+test('an answered search shows the total of what the list shows', () => {
+  const s = statusLine({ kind: 'done', base: ok([m('a.py'), m('a.py', 2), m('b.html')]), exact: null, exactPending: false }, input(), null)
+  assert.equal(s.text, '3 coincidencias en 2 archivos')
+  assert.equal(s.hasRows, true)
+  assert.equal(s.busy, false)
+})
+
+test('checked types narrow the total and name the filter', () => {
+  const s = statusLine(
+    { kind: 'done', base: ok([m('a.py'), m('b.html')]), exact: null, exactPending: false },
+    input({ selection: { types: ['python'], excludeMinified: true, custom: '' } }),
+    [{ id: 'python', files: 4 }]
+  )
+  assert.equal(s.text, '1 coincidencia en 1 archivo')
+  assert.equal(s.filter, 'Filtrado por: Python')
+})
+
+test('a filtered search with nothing left says so', () => {
+  const s = statusLine(
+    { kind: 'done', base: ok([m('b.html')]), exact: null, exactPending: false },
+    input({ selection: { types: ['python'], excludeMinified: true, custom: '' } }),
+    null
+  )
+  assert.equal(s.text, 'Sin coincidencias')
+  assert.equal(s.hasRows, false)
+})
+
+test('a truncated base with a type checked stays busy until the exact search answers', () => {
+  const selection = { types: ['python'], excludeMinified: true, custom: '' }
+  const s = statusLine({ kind: 'done', base: ok([m('a.py'), m('b.html')], true), exact: null, exactPending: true }, input({ selection }), null)
+  assert.equal(s.text, '1+ coincidencias en 1 archivo')
+  assert.equal(s.busy, true)
+})
+
+test('a failed search shows its error', () => {
+  const s = statusLine({ kind: 'done', base: { ok: false, error: 'regex inválida' }, exact: null, exactPending: false }, input(), null)
+  assert.deepEqual(s, { text: 'regex inválida', error: true, busy: false, filter: '', hasRows: false })
+})
+
+test('the filter shows also without a consulta, so an empty list never misleads', () => {
+  const s = statusLine({ kind: 'idle' }, { ...EMPTY_INPUT, selection: { types: ['sql'], excludeMinified: true, custom: '' } }, [])
+  assert.equal(s.filter, 'Filtrado por: SQL (sin archivos aquí)')
+})
