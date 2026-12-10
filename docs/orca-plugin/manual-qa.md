@@ -52,3 +52,10 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 
 ## Theme
 - [ ] ⏳ Light and dark themes: colours, dropdowns, dialogs, toasts, tooltips.
+
+## Vista previa (#9)
+- [ ] ⏳ Debajo de la lista aparece la vista previa del archivo de la coincidencia seleccionada, con nombre y carpeta arriba; sigue a clic y flechas.
+- [ ] ⏳ La línea de la coincidencia está resaltada y centrada, con números de línea y la fuente del editor de Orca.
+- [ ] ⏳ Al desplazarse arriba o abajo se cargan más líneas sin saltos; en el principio y el final del archivo no pide más.
+- [ ] ⏳ Doble clic en una línea abre el archivo en esa línea.
+- [ ] ⏳ Se ve bien en los temas claro y oscuro; un archivo binario o muy grande muestra un aviso; sin resultados, la zona se oculta.

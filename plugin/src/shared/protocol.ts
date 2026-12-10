@@ -91,3 +91,29 @@ export type SearchResult = Result<{
   /** More coincidencias exist beyond `limit`. */
   truncated: boolean
 }>
+
+/** preview: the lines of a file around a coincidencia (the range is [line - before, line + after]). */
+export type PreviewInput = {
+  /** Relative to the workspace root. */
+  path: string
+  /** 1-based. */
+  line: number
+  before: number
+  after: number
+}
+
+export type PreviewResult = Result<{
+  /** 1-based number of lines[0]. */
+  first: number
+  /** The lines, without line breaks; very long ones cut with `…`. */
+  lines: string[]
+  /** The file begins at lines[0] (first is 1). */
+  atStart: boolean
+  /** The file ends with lines[last]. */
+  atEnd: boolean
+}>
+
+/** Most lines one preview answer carries. */
+export const PREVIEW_MAX_LINES = 400
+/** Longest line kept in a preview, in UTF-16 code units. */
+export const PREVIEW_MAX_LINE_LENGTH = 1000
