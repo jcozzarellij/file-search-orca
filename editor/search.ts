@@ -3,6 +3,7 @@
 // applies Orca's editor font, closes on Esc, and wires the zones together:
 // - header.ts: the consulta field (modes and máscara join it in #modes/#mask);
 // - results-list.ts: the status line and the list of coincidencias;
+// - preview.ts and targets.ts: the Vista previa and its Ctrl+click Destinos;
 // - src/shared/live-search.ts: search while typing, cancelling the previous one.
 // Built from DOM nodes, never innerHTML with file or search content.
 import type { CloseSearchResult, OpenResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
@@ -16,6 +17,7 @@ import { paintStaticIcons } from './icons.ts'
 import { maskZone } from './mask.ts'
 import { previewZone } from './preview.ts'
 import { resultsList } from './results-list.ts'
+import { ctrlClickTargets } from './targets.ts'
 import './tooltip.ts'
 
 /** Wait after the last keystroke before searching. */
@@ -86,6 +88,9 @@ function openAt(path: string, line: number, column: number): void {
     if (!res.ok) list.show({ kind: 'done', result: res })
   }, showFailure)
 }
+
+// Ctrl+click on a path or symbol in the Vista previa opens its Destino.
+ctrlClickTargets(preview, (t) => openAt(t.path, t.line, t.column))
 
 // Selection and keyboard: arrows, Enter (open) and Esc (close the tab).
 const selection = createSelection({

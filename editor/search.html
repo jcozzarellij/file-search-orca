@@ -78,6 +78,18 @@ body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: f
 .pline.hit { background: var(--orca-find-match, rgba(234,179,8,.22)); }
 .pline.hit .pnum { color: var(--fg); }
 .pv-notice { padding: 8px 14px; color: var(--muted); font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+/* Ctrl+click Destinos (editor/targets.ts). */
+::highlight(target-link) { color: var(--orca-primary, #3794ff); text-decoration: underline; }
+.pv-lines.target-hover { cursor: pointer; }
+.targets, .target-notice { position: fixed; z-index: 20; max-width: min(560px, calc(100vw - 8px));
+  background: var(--orca-popover, var(--orca-background, #1e1e1e)); color: var(--fg); border: 1px solid var(--line);
+  border-radius: var(--orca-radius, 4px); box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.targets { max-height: 240px; overflow: auto; padding: 3px; }
+.target-item { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 3px; cursor: default; white-space: nowrap; }
+.target-item.selected { background: var(--orca-accent, rgba(127,127,127,.2)); }
+.target-item .name { font-family: var(--font); font-size: var(--size); }
+.target-item .folder { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.target-notice { padding: 5px 10px; color: var(--muted); pointer-events: none; }
 </style>
 </head>
 <body>

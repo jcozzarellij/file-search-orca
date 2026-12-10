@@ -113,6 +113,37 @@ export type PreviewResult = Result<{
   atEnd: boolean
 }>
 
+/**
+ * resolveTarget: the Destinos of a token under Ctrl+click in the Vista previa
+ * (its kind and text come from tokenAt in shared/tokens.ts).
+ */
+export type ResolveTargetInput = {
+  /** `path`: a template, static or root path; `symbol`: a Python symbol (#11). */
+  kind: 'path' | 'symbol'
+  /** The path as written between the quotes, or the identifier. */
+  text: string
+  /** The file shown in the Vista previa, relative to the workspace root (its imports matter for symbols). */
+  from?: string
+}
+
+/** A Destino: a file and a position in it. */
+export type Target = {
+  /** Relative to the workspace root, separated with `/`. */
+  path: string
+  /** 1-based. */
+  line: number
+  /** 1-based (UTF-16 code units). */
+  column: number
+}
+
+export type ResolveTargetResult = Result<{
+  /** In path order; empty when nothing was found. At most TARGETS_LIMIT. */
+  targets: Target[]
+}>
+
+/** Most Destinos one resolveTarget answer carries. */
+export const TARGETS_LIMIT = 50
+
 /** Most lines one preview answer carries. */
 export const PREVIEW_MAX_LINES = 400
 /** Longest line kept in a preview, in UTF-16 code units. */

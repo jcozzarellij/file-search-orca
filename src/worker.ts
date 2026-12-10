@@ -4,6 +4,7 @@ import { closeSearchHandler, registerOpenSearch } from './open-search.ts'
 import { openHandler } from './open.ts'
 import { previewHandler } from './preview.ts'
 import { searchHandler } from './search.ts'
+import { resolveTargetHandler } from './targets.ts'
 import type { PingResult } from './shared/protocol.ts'
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -17,7 +18,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     // A coincidencia opened in an Orca tab at its line and column.
     open: openHandler,
     // The lines of a file around a coincidencia (Vista previa).
-    preview: previewHandler
+    preview: previewHandler,
+    // The Destinos of a path or symbol under Ctrl+click in the Vista previa.
+    resolveTarget: resolveTargetHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)
