@@ -1,5 +1,5 @@
 // Starts external programs for the worker: the orca CLI (src/orca-cli.ts) and
-// ripgrep (later tickets). This is the only file that may import child_process
+// ripgrep (src/ripgrep.ts). This is the only file that may import child_process
 // (`npm run check:spawn`). On Windows a CLI may ship as a .cmd that spawn
 // cannot start (ENOENT/EINVAL), so processExecutor falls back to cmd.exe.
 import { execFile, spawn } from 'node:child_process'
@@ -19,6 +19,8 @@ export type ProcessRun = {
   cwd: string
   /** Aborting it terminates the process (and its children). */
   signal: AbortSignal
+  /** Called with each piece of stdout as it arrives (ripgrep's JSON stream), besides collecting it. */
+  onStdout?: (chunk: string) => void
 }
 
 /** Resolves with the exit code and output; never rejects. */
@@ -75,7 +77,10 @@ function spawnOnce(spec: SpawnSpec, run: ProcessRun): Promise<ProcessResult & { 
       if (child.pid !== undefined) killTree(child.pid)
     }
     run.signal.addEventListener('abort', onAbort, { once: true })
-    child.stdout!.setEncoding('utf8').on('data', (d: string) => (stdout += d))
+    child.stdout!.setEncoding('utf8').on('data', (d: string) => {
+      stdout += d
+      run.onStdout?.(d)
+    })
     child.stderr!.setEncoding('utf8').on('data', (d: string) => (stderr += d))
     child.on('error', (err: NodeJS.ErrnoException) => {
       done({ code: -1, stdout, stderr: stderr || err.message, notFound: needsShell(err) })

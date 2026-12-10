@@ -4,3 +4,5 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# The bundled ripgrep: never touch its bytes.
+*.exe binary

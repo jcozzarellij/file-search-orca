@@ -1,0 +1,150 @@
+// The search handler: the bundled rg.exe over real temp folders with spaces
+// and ñ in their paths.
+import { afterEach, assert, test } from 'orca/testing'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { setOrcaCliRunner } from '../src/orca-cli.ts'
+import { searchFolder } from '../src/search.ts'
+import { cleanupTemps, makeFolder, makeRepo, makeWorktree, mountOn } from './helpers.ts'
+
+let restoreCli: (() => void) | null = null
+afterEach(() => {
+  restoreCli?.()
+  restoreCli = null
+  cleanupTemps()
+})
+
+/** Fakes the orca CLI that Ctrl+Shift+F calls to open the tab. */
+function fakeCli(): void {
+  restoreCli = setOrcaCliRunner(async () => ({ code: 0, stdout: '{"ok":true}', stderr: '' }))
+}
+
+async function search(dir: string, input: Record<string, unknown>): Promise<any> {
+  const { worker } = await mountOn(dir)
+  try {
+    const res: any = await worker.request('search', input as any)
+    assert.deepEqual(worker.refusals, [])
+    return res
+  } finally {
+    await worker.deactivate()
+  }
+}
+
+test('a literal consulta finds `profesor/` and `a.b(` without reading them as regex', async () => {
+  const folder = makeFolder({
+    'docencia/views.py': "return render(request, 'docencia/profesor/listado.html')\nprofesorX\n",
+    'calc.js': 'const r = a.b(1)\nconst s = axb(2)\n'
+  })
+  const slash = await search(folder.dir, { query: 'profesor/' })
+  assert.equal(slash.ok, true)
+  assert.deepEqual(slash.matches, [
+    {
+      path: 'docencia/views.py',
+      line: 1,
+      column: 34,
+      text: "return render(request, 'docencia/profesor/listado.html')",
+      ranges: [[33, 42]]
+    }
+  ])
+  assert.equal(slash.files, 1)
+  assert.equal(slash.total, 1)
+  assert.equal(slash.truncated, false)
+
+  const call = await search(folder.dir, { query: 'a.b(' })
+  assert.deepEqual(call.matches.map((m: any) => [m.path, m.line, m.ranges]), [['calc.js', 1, [[10, 14]]]])
+})
+
+test('files ignored by .gitignore are not searched', async () => {
+  const repo = makeRepo({
+    '.gitignore': 'node_modules/\n*.log\n',
+    'app.py': 'aguja = 1\n',
+    'node_modules/lib/index.js': 'aguja\n'
+  })
+  writeFileSync(join(repo.dir, 'debug.log'), 'aguja\n')
+  const res = await search(repo.dir, { query: 'aguja' })
+  assert.deepEqual(res.matches.map((m: any) => m.path), ['app.py'])
+})
+
+test('binary files are skipped', async () => {
+  const folder = makeFolder({ 'texto.txt': 'aguja\n' })
+  writeFileSync(join(folder.dir, 'imagen.bin'), Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from('aguja\n')]))
+  const res = await search(folder.dir, { query: 'aguja' })
+  assert.deepEqual(res.matches.map((m: any) => m.path), ['texto.txt'])
+})
+
+test('the search stops at the limit and says there are more', async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `aguja ${i}`).join('\n')
+  const folder = makeFolder({ 'a.txt': lines, 'b.txt': lines })
+  const res = await search(folder.dir, { query: 'aguja', limit: 25 })
+  assert.equal(res.ok, true)
+  assert.equal(res.total, 25)
+  assert.equal(res.matches.length, 25)
+  assert.equal(res.truncated, true)
+
+  const exact = await search(folder.dir, { query: 'aguja', limit: 60 })
+  assert.equal(exact.total, 60)
+  assert.equal(exact.files, 2)
+  assert.equal(exact.truncated, false)
+})
+
+test('without a limit the search returns at most 1000 coincidencias', async () => {
+  const folder = makeFolder({ 'muchas.txt': 'aguja\n'.repeat(1500) })
+  const res = await search(folder.dir, { query: 'aguja' })
+  assert.equal(res.total, 1000)
+  assert.equal(res.truncated, true)
+})
+
+test('a long line is trimmed around the coincidencia, with … where it was cut', async () => {
+  const line = 'x'.repeat(5000) + 'aguja' + 'y'.repeat(5000)
+  const folder = makeFolder({ 'min.js': `${line}\n` })
+  const res = await search(folder.dir, { query: 'aguja' })
+  const [m] = res.matches
+  assert.equal(m.column, 5001)
+  assert.ok(m.text.length <= 242, `text of ${m.text.length} characters`)
+  assert.ok(m.text.startsWith('…x') && m.text.endsWith('y…'))
+  const [[start, end]] = m.ranges
+  assert.equal(m.text.slice(start, end), 'aguja')
+})
+
+test('content and paths with accents and ñ are found and reported right', async () => {
+  const folder = makeFolder({ 'docencia/años/señal ú.py': '# Ñandú: año\nseñal = "canción ñandú"\n' })
+  const res = await search(folder.dir, { query: 'ñandú' })
+  assert.deepEqual(res.matches, [
+    { path: 'docencia/años/señal ú.py', line: 1, column: 3, text: '# Ñandú: año', ranges: [[2, 7]] },
+    { path: 'docencia/años/señal ú.py', line: 2, column: 18, text: 'señal = "canción ñandú"', ranges: [[17, 22]] }
+  ])
+})
+
+test('an empty consulta answers with no coincidencias and no error', async () => {
+  const folder = makeFolder({ 'a.txt': 'aguja\n' })
+  for (const query of ['', '   ']) {
+    assert.deepEqual(await search(folder.dir, { query }), { ok: true, matches: [], files: 0, total: 0, truncated: false })
+  }
+})
+
+test('cancelling a search kills ripgrep and answers that it was cancelled', async () => {
+  const folder = makeFolder()
+  for (let i = 0; i < 400; i++) folder.write(`f${i}.txt`, 'aguja\n'.repeat(200))
+  const controller = new AbortController()
+  const pending = searchFolder(folder.dir, { query: 'aguja' }, controller.signal)
+  controller.abort()
+  assert.deepEqual(await pending, { ok: false, error: 'Búsqueda cancelada.' })
+  // A search that is already cancelled never starts.
+  assert.deepEqual(await searchFolder(folder.dir, { query: 'aguja' }, AbortSignal.abort()), { ok: false, error: 'Búsqueda cancelada.' })
+})
+
+test('the search document is never a coincidencia, in .git or in the hidden folder', async () => {
+  const repo = makeRepo({ 'app.py': 'aguja\n' })
+  const wt = makeWorktree(repo)
+  fakeCli()
+  for (const dir of [repo.dir, wt.dir]) {
+    const { worker } = await mountOn(dir)
+    try {
+      await worker.command('file-search.open', { query: 'aguja' })
+      const res: any = await worker.request('search', { query: 'aguja' })
+      assert.deepEqual(res.matches.map((m: any) => m.path), ['app.py'])
+    } finally {
+      await worker.deactivate()
+    }
+  }
+})

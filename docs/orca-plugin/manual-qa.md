@@ -17,8 +17,17 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
 - [ ] ⏳ The plugin's page in Orca switches the replacement off: Ctrl+Shift+F opens Orca's own Search again; switching it back on restores the tab.
 
+## Literal search and list (#4)
+- [ ] ⏳ The empty field shows "Buscar en <workspace>"; an empty consulta leaves the list empty, with no message.
+- [ ] ⏳ Typing `profesor/` in a big workspace: results update while typing (short wait), the status says "Buscando…" and then "N coincidencias en M archivos".
+- [ ] ⏳ Typing fast never leaves an older answer on screen, and Task Manager shows no `rg.exe` left running after typing stops.
+- [ ] ⏳ A consulta with more than 1000 coincidencias (e.g. `import`) shows "1000+ coincidencias en …" and Orca stays responsive.
+- [ ] ⏳ A consulta with no coincidencias shows "Sin coincidencias".
+- [ ] ⏳ Rows: the line without its indentation, every hit highlighted (readable in light and dark), and on the right folder, file name and `:line`; a minified file shows a trimmed line with `…`.
+- [ ] ⏳ Files in `.gitignore` (`node_modules`, `venv`), binaries and the search document never appear; paths with spaces, tildes and ñ show right.
+
 ## Query and modes
-- [ ] ⏳ Results update while typing; a search in progress is cancelled by further typing.
+- [ ] ⏳ A search in progress is cancelled by further typing.
 - [ ] ⏳ Cc, W and .* behave as in PyCharm; an invalid regex shows a message; modes are remembered.
 
 ## File mask

@@ -47,3 +47,5 @@ El plugin vive en `plugin/` y no tiene build ni dependencias; las herramientas (
 ## Licencias de terceros
 
 Los iconos de `plugin/editor/icons.ts` son de [Lucide](https://lucide.dev/license) (ISC).
+
+`plugin/bin/rg.exe` es [ripgrep](https://github.com/BurntSushi/ripgrep) 15.0.0 para Windows x64 (con PCRE2), copiado del que trae Orca; licencia MIT o Unlicense, a elección. Sus avisos (ripgrep, PCRE2, sljit y crates de Rust) están en `plugin/bin/licenses/`.

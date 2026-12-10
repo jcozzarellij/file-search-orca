@@ -1,19 +1,27 @@
-// Custom editor for .orcasearch files: the search tab. Ticket #3 draws the
-// consulta field from the search document (written by Ctrl+Shift+F in
-// src/open-search.ts), focused with its text selected, and closes on Esc.
-// Matches arrive in a later ticket. Built from DOM nodes, never innerHTML with
-// file or search content.
-import type { CloseSearchResult, PingResult } from '../src/shared/protocol.ts'
+// Custom editor for .orcasearch files: the search tab. This is its shell: it
+// reads the search document (written by Ctrl+Shift+F in src/open-search.ts),
+// applies Orca's editor font, closes on Esc, and wires the zones together:
+// - header.ts: the consulta field (modes and máscara join it in #modes/#mask);
+// - results-list.ts: the status line and the list of coincidencias;
+// - src/shared/live-search.ts: search while typing, cancelling the previous one.
+// Built from DOM nodes, never innerHTML with file or search content.
+import type { CloseSearchResult, PingResult, SearchResult } from '../src/shared/protocol.ts'
+import { createLiveSearch } from '../src/shared/live-search.ts'
 import { readSearchDocument } from '../src/shared/search-document.ts'
 import { lineHeightPx, type Typography } from '../src/shared/typography.ts'
 import { failureText, request } from './bridge.ts'
+import { queryField } from './header.ts'
 import { paintStaticIcons } from './icons.ts'
+import { resultsList } from './results-list.ts'
 import './tooltip.ts'
 
-const status = document.getElementById('status') as HTMLDivElement
-const query = document.getElementById('query') as HTMLInputElement
+/** Wait after the last keystroke before searching. */
+const SEARCH_DELAY_MS = 150
 
-/** Uses the font of Orca's file editor for the preview. */
+const queryInput = document.getElementById('query') as HTMLInputElement
+const list = resultsList(document.getElementById('status') as HTMLDivElement, document.getElementById('list') as HTMLDivElement)
+
+/** Uses the font of Orca's file editor for the rows and the preview. */
 function applyTypography(t: Typography): void {
   const root = document.documentElement.style
   root.setProperty('--font-family', t.cssFontFamily)
@@ -23,16 +31,15 @@ function applyTypography(t: Typography): void {
   root.setProperty('--ligatures', t.fontLigatures ? 'normal' : 'none')
 }
 
-function showStatus(text: string, error = false): void {
-  status.textContent = text
-  status.classList.toggle('err', error)
-}
-
-/** Focus on the consulta field with its text selected, ready for a new one. */
-function focusQuery(): void {
-  query.focus()
-  query.select()
-}
+const live = createLiveSearch({
+  delayMs: SEARCH_DELAY_MS,
+  run: (input, signal) =>
+    request<SearchResult>('search', input, { signal, timeoutMs: 60_000 }).catch((err) => {
+      throw new Error(failureText(err))
+    }),
+  onState: (state) => list.show(state)
+})
+const field = queryField(queryInput, live)
 
 paintStaticIcons()
 
@@ -42,31 +49,36 @@ if (orca.host.has('editor.readTypography')) {
 }
 
 // Each Ctrl+Shift+F writes a new document (new `openedAt`), also into an open
-// tab: take its consulta and the focus again.
+// tab: take its consulta, search it and take the focus again.
 let lastOpenedAt = -1
 orca.document?.onDidChange((doc) => {
   if (doc.content.kind !== 'text') return
   const search = readSearchDocument(doc.content.text)
   if (!search || search.openedAt === lastOpenedAt) return
   lastOpenedAt = search.openedAt
-  query.value = search.query
-  focusQuery()
+  field.setQuery(search.query)
+  field.focus()
 })
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
   e.preventDefault()
+  live.dispose()
   request<CloseSearchResult>('closeSearch').then(
     (res) => {
-      if (!res.ok) showStatus(res.error, true)
+      if (!res.ok) list.show({ kind: 'done', result: res })
     },
-    (err) => showStatus(failureText(err), true)
+    (err) => list.show({ kind: 'done', result: { ok: false, error: failureText(err) } })
   )
 })
 
+// The workspace name in the empty field; a workspace that cannot be searched shows why.
 request<PingResult>('ping').then(
-  (res) => showStatus(res.ok ? `Workspace: ${res.workspace.name}` : res.error, !res.ok),
-  (err) => showStatus(failureText(err), true)
+  (res) => {
+    if (res.ok) queryInput.placeholder = `Buscar en ${res.workspace.name}`
+    else list.show({ kind: 'done', result: res })
+  },
+  (err) => list.show({ kind: 'done', result: { ok: false, error: failureText(err) } })
 )
 
-focusQuery()
+field.focus()
