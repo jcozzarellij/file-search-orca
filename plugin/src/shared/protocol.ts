@@ -52,6 +52,18 @@ export type SearchInput = {
   limit?: number
 }
 
+/** open: a coincidencia opened in an Orca tab at its line and column. */
+export type OpenInput = {
+  /** Relative to the workspace root. */
+  path: string
+  /** 1-based. */
+  line: number
+  /** 1-based (UTF-16 code units, as in Match). */
+  column: number
+}
+
+export type OpenResult = Result<{}>
+
 /** Default most coincidencias of one search. */
 export const SEARCH_LIMIT = 1000
 

@@ -1,6 +1,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { registerHandlers } from './handlers.ts'
 import { closeSearchHandler, registerOpenSearch } from './open-search.ts'
+import { openHandler } from './open.ts'
 import { searchHandler } from './search.ts'
 import type { PingResult } from './shared/protocol.ts'
 
@@ -11,7 +12,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     ping: async (_input, ctx): Promise<PingResult> => ({ ok: true, workspace: await ctx.workspace() }),
     closeSearch: closeSearchHandler,
     // The consulta -> coincidencias, with ripgrep.
-    search: searchHandler
+    search: searchHandler,
+    // A coincidencia opened in an Orca tab at its line and column.
+    open: openHandler
   })
   // Ctrl+Shift+F (replaces sidebar.search.toggle).
   registerOpenSearch(orca)

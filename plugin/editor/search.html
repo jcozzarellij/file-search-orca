@@ -34,6 +34,7 @@ body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: f
   font-family: var(--font); font-size: var(--size); line-height: var(--lh); font-weight: var(--font-weight, normal);
   font-variant-ligatures: var(--ligatures, normal); }
 .row:hover { background: var(--orca-accent, rgba(127,127,127,.12)); }
+.row.selected { background: var(--orca-selection, rgba(60,130,246,.28)); }
 .row .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row mark { color: inherit; background: var(--orca-find-match, rgba(234,179,8,.35)); border-radius: 2px; }
 .row .loc { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted);
