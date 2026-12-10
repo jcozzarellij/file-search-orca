@@ -73,6 +73,25 @@ test('aborting the run terminates the process', async () => {
   await until(() => !isAlive(pid))
 })
 
+test('aborting a program started directly ends the run at once (ripgrep stops at the limit without waiting for taskkill)', async () => {
+  const dir = tempDir('proceso')
+  const run = processExecutor(process.execPath, [fakeCli(dir)], { viaShell: false })
+  const controller = new AbortController()
+  const pending = run({ args: ['--hang'], input: '', cwd: dir, signal: controller.signal })
+  const pidFile = join(dir, 'pid')
+  await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')
+  const pid = Number(readFileSync(pidFile, 'utf8'))
+
+  const t0 = Date.now()
+  controller.abort()
+  await pending
+  const elapsed = Date.now() - t0
+
+  // taskkill alone takes ~300 ms; terminating the process itself, a few.
+  assert.ok(elapsed < 150, `took ${elapsed} ms`)
+  await until(() => !isAlive(pid))
+})
+
 test('on Windows a .cmd CLI runs through cmd.exe with the same args and stdin', async () => {
   if (process.platform !== 'win32') return
   const dir = tempDir('proceso')
