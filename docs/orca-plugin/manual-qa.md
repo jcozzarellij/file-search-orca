@@ -67,3 +67,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Una ruta sin Destino muestra el aviso breve «No se encontró ningún Destino para «…»», que desaparece solo.
 - [ ] ⏳ Doble clic sin Ctrl sigue abriendo la línea; Ctrl+doble clic no abre la línea además del Destino.
 - [ ] ⏳ El subrayado y la lista se leen bien en los temas claro y oscuro.
+
+## Ctrl+clic en símbolos de Python (#11)
+- [ ] ⏳ Con Ctrl pulsado, un símbolo de Python (`ProfesorView`, `paginador`) en la vista previa de un `.py` se subraya; Ctrl+clic sobre una clase importada (`from docencia.views import ProfesorView`) abre `docencia/views.py` con el cursor en la línea (y columna) del `class ProfesorView`.
+- [ ] ⏳ Un símbolo importado con `as` o con import relativo abre su definición; uno no importado se busca en todos los `.py`: varios Destinos muestran la lista, ninguno muestra el aviso.
