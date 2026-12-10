@@ -8,7 +8,8 @@
 // - → expands a collapsed file, or goes down to the first coincidencia of an expanded one;
 // - ← collapses an expanded file, or goes up from a coincidencia to its file;
 // - Enter opens a coincidencia (onOpen) and expands or collapses a file.
-// From the consulta field only ↑ ↓ and Enter count (← → move the text cursor).
+// From the consulta field ↑ ↓ and Enter count; → only with the text cursor at
+// the end and ← only at the start, with no text selected (else they move the cursor).
 import type { Match } from './protocol.ts'
 
 /** With more files than this, new results start collapsed except the first file. */
@@ -20,10 +21,18 @@ export const EXPANDED_FILES_LIMIT = 50
  */
 export type KeyOrigin = 'field' | 'list' | 'other'
 
+/**
+ * Where the text cursor of the consulta field is, with no text selected:
+ * `both` when the field is empty; `middle` also when text is selected.
+ */
+export type Caret = 'start' | 'end' | 'both' | 'middle'
+
 export type TreeKey = {
   key: string
   /** Default 'list'. */
   origin?: KeyOrigin
+  /** From the field: where its text cursor is (default 'middle'). */
+  caret?: Caret
   ctrlKey?: boolean
   altKey?: boolean
   metaKey?: boolean
@@ -60,8 +69,13 @@ export type ResultsTreeHandlers = {
 }
 
 export type ResultsTree = {
-  /** New results: grouped by file, expanded (see EXPANDED_FILES_LIMIT), first coincidencia selected. */
-  setMatches: (matches: readonly Match[]) => void
+  /**
+   * New results: grouped by file, expanded (see EXPANDED_FILES_LIMIT), first
+   * coincidencia selected. With `keep` (the same search refiltered by the
+   * selector de tipos) the collapsed files stay collapsed and the selected row
+   * stays selected while it is still there.
+   */
+  setMatches: (matches: readonly Match[], options?: { keep?: boolean }) => void
   /** The visible rows, in order. */
   rows: () => readonly TreeRow[]
   /** The selected row's index in rows(), -1 when none. */
@@ -152,7 +166,7 @@ export function createResultsTree(handlers: ResultsTreeHandlers): ResultsTree {
   }
 
   return {
-    setMatches(matches) {
+    setMatches(matches, options) {
       const byPath = new Map<string, Match[]>()
       for (const m of matches) {
         const list = byPath.get(m.path)
@@ -162,11 +176,18 @@ export function createResultsTree(handlers: ResultsTreeHandlers): ResultsTree {
       files = [...byPath]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([path, ms]) => ({ path, matches: ms }))
-      collapsed.clear()
-      if (files.length > EXPANDED_FILES_LIMIT) for (const f of files.slice(1)) collapsed.add(f.path)
       const first = files[0]?.matches[0]
-      selectedKey = first ? matchKey(first) : null
-      rebuild()
+      const firstKey = first ? matchKey(first) : null
+      if (options?.keep) {
+        for (const p of [...collapsed]) if (!fileOf(p)) collapsed.delete(p)
+        rebuild()
+        if (indexOfKey(selectedKey) < 0) selectedKey = indexOfKey(firstKey) >= 0 ? firstKey : rows[0]?.key ?? null
+      } else {
+        collapsed.clear()
+        if (files.length > EXPANDED_FILES_LIMIT) for (const f of files.slice(1)) collapsed.add(f.path)
+        selectedKey = firstKey
+        rebuild()
+      }
       notifySelect()
     },
     rows: () => rows,
@@ -188,6 +209,8 @@ export function createResultsTree(handlers: ResultsTreeHandlers): ResultsTree {
       if (origin === 'other') return false
       const index = indexOfKey(selectedKey)
       const row = rows[index]
+      const caret = e.caret ?? 'middle'
+      const treeArrow = (edge: 'start' | 'end') => origin === 'list' || caret === edge || caret === 'both'
       switch (e.key) {
         case 'ArrowDown':
           if (!rows.length) return false
@@ -198,14 +221,14 @@ export function createResultsTree(handlers: ResultsTreeHandlers): ResultsTree {
           selectIndex(Math.max(index - 1, 0))
           return true
         case 'ArrowRight':
-          if (origin !== 'list' || !row) return false
+          if (!treeArrow('end') || !row) return false
           if (row.kind === 'file') {
             if (!row.expanded) toggle(row.path)
             else selectIndex(index + 1)
           }
           return true
         case 'ArrowLeft':
-          if (origin !== 'list' || !row) return false
+          if (!treeArrow('start') || !row) return false
           if (row.kind === 'match') selectIndex(indexOfKey(fileKey(row.match.path)))
           else if (row.expanded) toggle(row.path)
           return true

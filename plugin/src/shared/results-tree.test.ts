@@ -125,11 +125,25 @@ test('in the consulta field ↑ ↓ and Enter work, ← and → are left to the 
   tree.setMatches(MATCHES)
   assert.equal(tree.handleKey({ key: 'ArrowLeft', origin: 'field' }), false)
   assert.equal(tree.handleKey({ key: 'ArrowRight', origin: 'field' }), false)
+  assert.equal(tree.handleKey({ key: 'ArrowRight', origin: 'field', caret: 'middle' }), false)
+  assert.equal(tree.handleKey({ key: 'ArrowLeft', origin: 'field', caret: 'end' }), false)
+  assert.equal(tree.handleKey({ key: 'ArrowRight', origin: 'field', caret: 'start' }), false)
   assert.equal(tree.handleKey({ key: 'ArrowDown', origin: 'field' }), true)
   assert.equal(tree.selectedIndex(), 2)
   assert.equal(tree.handleKey({ key: 'ArrowDown', origin: 'other' }), false)
   assert.equal(tree.handleKey({ key: 'Enter', ctrlKey: true }), false)
   assert.equal(tree.handleKey({ key: 'Escape' }), false)
+})
+
+test('in the consulta field → and ← move in the tree when the cursor is at the end or the start of the text', () => {
+  const { tree } = harness()
+  tree.setMatches(MATCHES)
+  assert.equal(tree.handleKey({ key: 'ArrowLeft', origin: 'field', caret: 'start' }), true)
+  assert.equal(tree.selectedIndex(), 0) // from the coincidencia up to its file
+  assert.equal(tree.handleKey({ key: 'ArrowLeft', origin: 'field', caret: 'both' }), true)
+  assert.equal(isExpanded(tree.rows()[0]), false)
+  assert.equal(tree.handleKey({ key: 'ArrowRight', origin: 'field', caret: 'end' }), true)
+  assert.equal(isExpanded(tree.rows()[0]), true)
 })
 
 test('collapsing the file of the selected coincidencia selects the file row', () => {
@@ -174,4 +188,22 @@ test('collapse and expand redraw the rows; a selection change alone does not', (
   assert.equal(redraws(), before)
   tree.collapseAll()
   assert.equal(redraws(), before + 1)
+})
+
+test('a refilter keeps the collapsed files and the selected coincidencia while it stays', () => {
+  const { tree } = harness()
+  tree.setMatches(MATCHES)
+  tree.toggle('a/views.py')
+  tree.select(2) // b/urls.py: 3
+  tree.setMatches(MATCHES.filter((x) => x.path !== 'c/listado.html'), { keep: true })
+  assert.deepEqual(view(tree.rows()), ['> a/views.py (2)', 'v b/urls.py (1)', '  3'])
+  assert.equal(tree.selectedIndex(), 2)
+})
+
+test('a refilter that hides the selected coincidencia selects the first one', () => {
+  const { tree } = harness()
+  tree.setMatches(MATCHES)
+  tree.select(6) // c/listado.html: 7
+  tree.setMatches(MATCHES.filter((x) => x.path !== 'c/listado.html'), { keep: true })
+  assert.equal(tree.selectedIndex(), 1)
 })
