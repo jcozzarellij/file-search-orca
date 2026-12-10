@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { EMPTY_INPUT, type LiveInput } from './live-search.ts'
 import type { Match, SearchResult } from './protocol.ts'
-import { statusLine } from './status-line.ts'
+import { filteredOutNotice, statusLine } from './status-line.ts'
 
 const m = (path: string, line = 1): Match => ({ path, line, column: 1, text: 'x', ranges: [[0, 1]] })
 const ok = (matches: Match[], truncated = false): SearchResult => ({
@@ -71,4 +71,19 @@ test('the filter shows also without a consulta, so an empty list never misleads'
 test('while searching, Expandir and Contraer todo act on the rows still on screen', () => {
   assert.equal(statusLine({ kind: 'searching' }, input(), null, true).hasRows, true)
   assert.equal(statusLine({ kind: 'searching' }, input(), null, false).hasRows, false)
+})
+
+test('when the filter hides every coincidencia the list says so and offers to quit the filter', () => {
+  const selection = { types: ['python'], excludeMinified: true, custom: '' }
+  const done = (base: SearchResult, exact: SearchResult | null = null) => ({ kind: 'done' as const, base, exact, exactPending: false })
+  assert.equal(filteredOutNotice(done(ok([m('b.html'), m('c.html')])), input({ selection })), 'El filtro oculta las 2 coincidencias de esta búsqueda')
+  assert.equal(filteredOutNotice(done(ok([m('b.html')])), input({ selection })), 'El filtro oculta la única coincidencia de esta búsqueda')
+  // Something shows, nothing was found, no filter, or still searching: no notice.
+  assert.equal(filteredOutNotice(done(ok([m('a.py'), m('b.html')])), input({ selection })), null)
+  assert.equal(filteredOutNotice(done(ok([])), input({ selection })), null)
+  assert.equal(filteredOutNotice(done(ok([m('b.html')])), input()), null)
+  assert.equal(filteredOutNotice({ kind: 'searching' }, input({ selection })), null)
+  // A truncated base: the exact search decides.
+  assert.equal(filteredOutNotice({ kind: 'done', base: ok([m('b.html')], true), exact: null, exactPending: true }, input({ selection })), null)
+  assert.equal(filteredOutNotice(done(ok([m('b.html')], true), ok([])), input({ selection })), 'El filtro oculta las 1+ coincidencias de esta búsqueda')
 })
