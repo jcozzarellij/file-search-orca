@@ -32,7 +32,10 @@ export type ProcessRun = {
 /** Resolves with the exit code and output; never rejects. */
 export type ProcessExecutor = (run: ProcessRun) => Promise<ProcessResult>
 
-/** Kills `pid` and every process it started (cmd.exe -> the tool on Windows). */
+/**
+ * Kills `pid` and every process it started (cmd.exe -> the tool on Windows).
+ * Only for the cmd.exe fallback: taskkill itself takes ~300 ms to start.
+ */
 function killTree(pid: number): void {
   if (process.platform === 'win32') {
     execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => undefined)
@@ -51,7 +54,8 @@ function cmdQuote(arg: string): string {
 /** The direct spawn failed in a way cmd.exe can fix: not found as .exe, or a .cmd file. */
 const needsShell = (err: NodeJS.ErrnoException) => err.code === 'ENOENT' || err.code === 'EINVAL'
 
-type SpawnSpec = { file: string; args: string[]; verbatim?: boolean }
+/** iaShell: cmd.exe running a .cmd, whose tool is a child that only taskkill /T reaches. */
+type SpawnSpec = { file: string; args: string[]; viaShell?: boolean }
 
 function spawnOnce(spec: SpawnSpec, run: ProcessRun): Promise<ProcessResult & { notFound?: boolean }> {
   return new Promise((resolve) => {
@@ -62,7 +66,7 @@ function spawnOnce(spec: SpawnSpec, run: ProcessRun): Promise<ProcessResult & { 
         cwd: run.cwd,
         env: childEnv(),
         windowsHide: true,
-        windowsVerbatimArguments: spec.verbatim,
+        windowsVerbatimArguments: spec.viaShell,
         stdio: ['pipe', 'pipe', 'pipe']
       })
     } catch (err) {
@@ -79,8 +83,12 @@ function spawnOnce(spec: SpawnSpec, run: ProcessRun): Promise<ProcessResult & { 
       run.signal.removeEventListener('abort', onAbort)
       resolve(r)
     }
+    // A program started directly (rg.exe, orca.exe) starts no children of its
+    // own that matter: terminating it ends the run at once (ripgrep at the
+    // limit, ~20 ms instead of ~330 ms through taskkill).
     const onAbort = () => {
-      if (child.pid !== undefined) killTree(child.pid)
+      if (!spec.viaShell) child.kill()
+      else if (child.pid !== undefined) killTree(child.pid)
     }
     run.signal.addEventListener('abort', onAbort, { once: true })
     child.stdout!.setEncoding('utf8').on('data', (d: string) => {
@@ -118,7 +126,7 @@ export function processExecutor(
     }
     const line = [command, ...prefixArgs, ...run.args].map(cmdQuote).join(' ')
     const viaShell = await spawnOnce(
-      { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], verbatim: true },
+      { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], viaShell: true },
       run
     )
     const { notFound: _n, ...res } = viaShell
