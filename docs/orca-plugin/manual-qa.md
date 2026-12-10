@@ -11,7 +11,8 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Ctrl+Shift+F opens the "Buscar" tab (`Buscar.orcasearch`) in under 2 s, from a terminal, a file editor and the tab itself.
 - [ ] ⏳ The consulta field has focus, with the previous text selected; type, close, Ctrl+Shift+F again: the text is back, selected.
 - [ ] ⏳ Pressed again with the tab open, it focuses the same tab (no second tab) and selects the field again, keeping the consulta typed since and its coincidencias (nothing is cleared or searched again).
-- [ ] ⏳ Esc closes the tab; so does the tab's ×.
+- [ ] ⏳ After Ctrl+Shift+F the field shows the previous consulta selected, but the keys reach it only after a click in the tab: Orca focuses the tab, not the frame inside it, and a frame cannot take the keyboard focus by itself (`window.focus()` + `input.focus()` leave `document.hasFocus()` false; verified live).
+- [ ] Esc closes only the menus of the tab (history, máscaras, Destinos); no Orca API closes an editor tab, so Ctrl+W or the tab's × close it (verified live).
 - [ ] ⏳ Main checkout: the document is in `.git/file-search/`. Linked worktree and folder inside a repo: in `.file-search/`, and `git status` stays clean. Folder with no repo: `.file-search/`.
 - [ ] ⏳ A WSL or SSH workspace shows a notice and opens no tab.
 - [ ] ⏳ When the command fails (e.g. temporarily make `orca file open` fail in a dev copy by passing a bad `--worktree`), Ctrl+Shift+F opens Orca's own Search.
