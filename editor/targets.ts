@@ -13,6 +13,7 @@ import { splitPath } from '../src/shared/paths.ts'
 import { symbolsIn, tokenAt, type Token } from '../src/shared/tokens.ts'
 import { failureText, request } from './bridge.ts'
 import type { Preview } from './preview.ts'
+import { SYNTAX_PRIORITY } from './syntax-colors.ts'
 
 const HIGHLIGHT = 'target-link'
 const NOTICE_MS = 2500
@@ -69,7 +70,9 @@ export function ctrlClickTargets(preview: Preview, open: (target: Target) => voi
     const range = document.createRange()
     range.setStart(next.node, next.token.start)
     range.setEnd(next.node, next.token.end)
-    highlights.set(HIGHLIGHT, new Highlight(range))
+    const link = new Highlight(range)
+    link.priority = SYNTAX_PRIORITY + 2 // over the syntax colours and the coincidencia
+    highlights.set(HIGHLIGHT, link)
   }
 
   function refresh(e: Pointer & { ctrlKey: boolean; metaKey: boolean }): void {
