@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "file-search",
+  "name": "File Search",
+  "version": "0.1.0",
+  "description": "PyCharm-style Find in Files in an editor tab: ripgrep search, file masks, preview and Ctrl+click navigation.",
+  "engines": { "orca": ">=1.4.291" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "customEditors": [
+      { "id": "search", "title": "Buscar", "extensions": [".orcasearch"], "entry": "editor/search.html", "frame": "isolated" }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "settings:own" },
+    { "kind": "storage:own" }
+  ]
+}

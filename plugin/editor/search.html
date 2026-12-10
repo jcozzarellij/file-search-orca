@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+/* Search tab (editor/search.ts). Orca injects the --orca-* tokens and the
+   light/dark class on <html>; never declare --orca-* here. The --font-*
+   variables come from editor.readTypography. */
+:root {
+  --fg: var(--orca-foreground, #d4d4d4); --muted: var(--orca-muted-foreground, #858585);
+  --line: var(--orca-border, #2d2d2d);
+  --font: var(--font-family, var(--orca-font-mono, Consolas, monospace));
+  --size: var(--font-size, 13px); --lh: var(--line-height, 19px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--orca-background, #1e1e1e); color: var(--fg); display: flex; flex-direction: column; overflow: hidden;
+  font: 12px/1.4 var(--orca-font-sans, system-ui, sans-serif); }
+.note { padding: 14px; color: var(--muted); font-family: var(--font); font-size: var(--size); line-height: var(--lh); }
+.note.err { color: var(--orca-destructive, #f14c4c); }
+</style>
+</head>
+<body>
+<div id="status" class="note">Buscar…</div>
+<script type="module" src="./search.ts"></script>
+</body>
+</html>
