@@ -75,6 +75,7 @@ Run in the real Orca on a throwaway workspace. Items marked ⏳ were never verif
 - [ ] ⏳ Al desplazarse arriba o abajo se cargan más líneas sin saltos; en el principio y el final del archivo no pide más.
 - [ ] ⏳ Doble clic en una línea abre el archivo en esa línea.
 - [ ] ⏳ Se ve bien en los temas claro y oscuro; un archivo binario o muy grande muestra un aviso; sin resultados, la zona se oculta.
+- [ ] ⏳ Colores de sintaxis como el editor de Orca con el tema actual en un `.py` (docstring, decoradores, parámetros), un template Django (`{% %}`, `{{ }}`, `{# #}`, `<script>`), un `.js`/`.tsx`, un `.scss` y un `.json`; una ventana que empieza dentro de un docstring largo lo colorea como cadena. Al cambiar de tema en Orca (instalado de plugin y uno integrado) los colores cambian sin recargar. La Coincidencia y el subrayado de Ctrl+clic se ven por encima de los colores. `orca plugin logs` no muestra `themeColors failed`.
 
 ## Ctrl+clic en rutas (#10)
 - [ ] ⏳ Con Ctrl pulsado, al pasar el ratón por `'docencia/listado.html'`, `{% static 'css/app.css' %}` o `"/config/settings.py"` en la vista previa, la ruta (sin comillas) se subraya y el cursor es una mano; al soltar Ctrl el subrayado desaparece. Pulsar Ctrl con el ratón quieto también subraya.

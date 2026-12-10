@@ -122,6 +122,11 @@ export type PreviewResult = Result<{
   atStart: boolean
   /** The file ends with lines[last]. */
   atEnd: boolean
+  /**
+   * The colour state lines[0] starts in (highlightLines in shared/highlight.ts),
+   * from the file's start or, deep in a long file, from STATE_CONTEXT_LINES above.
+   */
+  state: string
 }>
 
 /**
@@ -183,3 +188,20 @@ export type FileTypesResult = Result<{
 
 /** Most types one fileTypes answer carries. */
 export const FILE_TYPES_LIMIT = 500
+
+
+/** themeColors: the frame's colours (computed --orca-* values) and colour scheme (`<html class>`). */
+export type ThemeColorsInput = {
+  scheme: 'dark' | 'light'
+  colors: { background?: string; foreground?: string; primary?: string }
+}
+
+/** How a scope of shared/highlight.ts is painted: `#rrggbb[aa]` and/or `italic bold underline strikethrough`. */
+export type ScopeStyle = { foreground?: string; fontStyle?: string }
+
+export type ThemeColorsResult = Result<{
+  /** The installed theme found (`plugin:<plugin>/<theme>`); null: a default palette for the scheme. */
+  theme: string | null
+  /** By scope (SCOPES of shared/highlight.ts); a scope missing takes the editor foreground. */
+  styles: Record<string, ScopeStyle>
+}>
